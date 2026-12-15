@@ -35,8 +35,8 @@ It runs with the default config that ships with the package. To change settings,
 ### For development
 
 ```bash
-git clone https://github.com/owencorpening/fallacy-detector.git
-cd fallacy-detector
+git clone https://github.com/owencorpening/oat-fallacy-detector.git
+cd oat-fallacy-detector
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt   # editable install, plus pytest
 ```

@@ -45,10 +45,10 @@ dev = ["pytest"]
 fallacy-detector = "fallacy_detector.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/owencorpening/fallacy-detector"
-Documentation = "https://github.com/owencorpening/fallacy-detector/blob/master/docs/getting-started.md"
-Source = "https://github.com/owencorpening/fallacy-detector"
-Issues = "https://github.com/owencorpening/fallacy-detector/issues"
+Homepage = "https://github.com/owencorpening/oat-fallacy-detector"
+Documentation = "https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/getting-started.md"
+Source = "https://github.com/owencorpening/oat-fallacy-detector"
+Issues = "https://github.com/owencorpening/oat-fallacy-detector/issues"
 Funding = "https://buymeacoffee.com/owencorpening"
 
 [tool.setuptools.packages.find]
