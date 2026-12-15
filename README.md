@@ -1,11 +1,11 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/owencorpening/fallacy-detector/master/brand/banner/fallacy-detector-readme-1280x320-dark.png">
-  <img src="https://raw.githubusercontent.com/owencorpening/fallacy-detector/master/brand/banner/fallacy-detector-readme-1280x320.png" alt="Fallacy Detector: Listens to live audio and flags logical fallacies as they happen." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/owencorpening/oat-fallacy-detector/master/brand/banner/fallacy-detector-readme-1280x320-dark.png">
+  <img src="https://raw.githubusercontent.com/owencorpening/oat-fallacy-detector/master/brand/banner/fallacy-detector-readme-1280x320.png" alt="Fallacy Detector: Listens to live audio and flags logical fallacies as they happen." width="100%">
 </picture>
 
 # Fallacy Detector
 
-[![PyPI](https://img.shields.io/pypi/v/fallacy-detector)](https://pypi.org/project/fallacy-detector/) [![tests](https://img.shields.io/github/actions/workflow/status/owencorpening/fallacy-detector/test.yml?label=tests)](https://github.com/owencorpening/fallacy-detector/actions/workflows/test.yml) [![license](https://img.shields.io/github/license/owencorpening/fallacy-detector)](https://github.com/owencorpening/fallacy-detector/blob/master/LICENSE) [![status](https://img.shields.io/badge/status-stable-green)](https://github.com/owencorpening/fallacy-detector)
+[![PyPI](https://img.shields.io/pypi/v/fallacy-detector)](https://pypi.org/project/fallacy-detector/) [![tests](https://img.shields.io/github/actions/workflow/status/owencorpening/oat-fallacy-detector/test.yml?label=tests)](https://github.com/owencorpening/oat-fallacy-detector/actions/workflows/test.yml) [![license](https://img.shields.io/github/license/owencorpening/oat-fallacy-detector)](https://github.com/owencorpening/oat-fallacy-detector/blob/master/LICENSE) [![status](https://img.shields.io/badge/status-stable-green)](https://github.com/owencorpening/oat-fallacy-detector)
 
 Real-time CLI tool that listens to audio, transcribes it, and flags logical fallacies as they happen.
 
@@ -43,8 +43,8 @@ No install? [Try the browser demo](https://owensappliedthinking.com/tools/fallac
 For development, clone the repo and install it editable, with pytest:
 
 ```bash
-git clone https://github.com/owencorpening/fallacy-detector.git
-cd fallacy-detector
+git clone https://github.com/owencorpening/oat-fallacy-detector.git
+cd oat-fallacy-detector
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -q
 ```
@@ -92,35 +92,35 @@ pipeline:
 
 Pass a different config file with `--config myconfig.yaml`.
 
-See [docs/config.md](https://github.com/owencorpening/fallacy-detector/blob/master/docs/config.md) for the full reference.
+See [docs/config.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md) for the full reference.
 
 ## Fallacies detected
 
 Straw Man, Ad Hominem, False Dichotomy, Slippery Slope, Appeal to Authority, Hasty Generalization, Circular Reasoning, Red Herring, Appeal to Emotion, Bandwagon.
 
-Definitions and examples: [docs/fallacies.md](https://github.com/owencorpening/fallacy-detector/blob/master/docs/fallacies.md)
+Definitions and examples: [docs/fallacies.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/fallacies.md)
 
 ## Docs
 
-- [Getting started](https://github.com/owencorpening/fallacy-detector/blob/master/docs/getting-started.md) — install, first run, troubleshooting
-- [Use cases](https://github.com/owencorpening/fallacy-detector/blob/master/docs/use-cases.md) — YouTube, streams, files, batch processing
-- [Architecture](https://github.com/owencorpening/fallacy-detector/blob/master/docs/architecture.md) — how the pipeline works
-- [Config reference](https://github.com/owencorpening/fallacy-detector/blob/master/docs/config.md) — all config options
-- [Fallacies](https://github.com/owencorpening/fallacy-detector/blob/master/docs/fallacies.md) — what's detected and how
-- [Extending](https://github.com/owencorpening/fallacy-detector/blob/master/docs/extending.md) — adding providers and fallacies
-- [Alternatives](https://github.com/owencorpening/fallacy-detector/blob/master/docs/competitors.md) — how it compares with other tools
-- [Web demo Worker](https://github.com/owencorpening/fallacy-detector/blob/master/docs/demo-worker.md) — the Cloudflare Worker behind the site's demo page: spending caps, secrets, how to change or stop it
+- [Getting started](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/getting-started.md) — install, first run, troubleshooting
+- [Use cases](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/use-cases.md) — YouTube, streams, files, batch processing
+- [Architecture](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/architecture.md) — how the pipeline works
+- [Config reference](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md) — all config options
+- [Fallacies](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/fallacies.md) — what's detected and how
+- [Extending](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/extending.md) — adding providers and fallacies
+- [Alternatives](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/competitors.md) — how it compares with other tools
+- [Web demo Worker](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/demo-worker.md) — the Cloudflare Worker behind the site's demo page: spending caps, secrets, how to change or stop it
 
 ## Alternatives
 
 - To check a written transcript once, a general chatbot such as ChatGPT or Claude needs nothing installed.
 - To see results over the video you're watching, real_time_fallacy_detection shows them in an on-screen overlay.
 
-See [docs/competitors.md](https://github.com/owencorpening/fallacy-detector/blob/master/docs/competitors.md) for a sourced comparison.
+See [docs/competitors.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/competitors.md) for a sourced comparison.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/owencorpening/fallacy-detector/blob/master/LICENSE).
+MIT. See [LICENSE](https://github.com/owencorpening/oat-fallacy-detector/blob/master/LICENSE).
 
 ---
 
