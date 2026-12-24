@@ -76,7 +76,7 @@ Arguing something is true or good because many people believe or do it.
 
 ## Output format
 
-When a fallacy is detected, the tool prints one line to stdout:
+When a fallacy is detected, the tool prints this line to stdout, followed by the time and reason when they are known ([details](output.md)):
 
 ```
 [STRAW MAN 0.87] "so you're saying we should just ban everything"
