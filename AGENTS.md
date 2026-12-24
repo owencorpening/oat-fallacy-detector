@@ -52,7 +52,8 @@ fallacy-detector                        # ./config.yaml if present, else the pac
 fallacy-detector --config myconfig.yaml
 ```
 
-Output: one line per detected fallacy, suppressed if clean.
+Output: one line per detected fallacy on stdout. Batch mode (the default) says `No fallacies found.` on stderr if clean,
+and exits 1 if any part of the transcript could not be checked: never show a failed check as a clean result.
 ```
 [STRAW MAN 0.87] "so you're saying we should just ban everything"
 ```
@@ -61,7 +62,7 @@ Output: one line per detected fallacy, suppressed if clean.
 
 ### Add a new LLM provider
 1. Create `fallacy_detector/adapters/llm/myprovider_adapter.py` subclassing `LLMAdapter`
-2. Implement `classify(transcript, context) → FallacyResult | None`
+2. Implement `classify(transcript, context) → FallacyResult | None` (realtime) and `ask(prompt) → Reply` (batch)
 3. Add the provider name to `build_llm()` in `fallacy_detector/cli.py`
 4. Set `llm.provider: myprovider` in `config.yaml`
 

@@ -5,7 +5,7 @@
 1. Create `fallacy_detector/adapters/llm/myprovider_adapter.py`:
 
 ```python
-from fallacy_detector.adapters.llm.base import LLMAdapter
+from fallacy_detector.adapters.llm.base import LLMAdapter, Reply
 from fallacy_detector.core.classifier import build_prompt, parse_response
 from fallacy_detector.core.fallacies import FallacyResult
 
@@ -18,7 +18,13 @@ class MyProviderAdapter(LLMAdapter):
     def classify(self, transcript: str, context: list[str]) -> FallacyResult | None:
         prompt = build_prompt(transcript, context)
         response = self._client.complete(model=self._model, prompt=prompt)
-        return parse_response(response.text)
+        return parse_response(response.text, transcript)
+
+    def ask(self, prompt: str) -> Reply:
+        # Batch mode: the base class splits the transcript, builds the prompts and parses the replies.
+        # Raise on failure; never return an empty reply to mean "no fallacies".
+        response = self._client.complete(model=self._model, prompt=prompt)
+        return Reply(response.text, cut_off=response.hit_length_limit)
 ```
 
 2. Register it in `fallacy_detector/cli.py` inside `build_llm()`:

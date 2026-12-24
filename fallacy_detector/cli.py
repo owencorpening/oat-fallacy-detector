@@ -162,8 +162,8 @@ def main() -> None:
     try:
         if args.realtime:
             pipeline.run()
-        else:
-            pipeline.run_batch()
+        elif not pipeline.run_batch():
+            sys.exit(1)
     except KeyboardInterrupt:
         print("\nStopped.")
     except Exception as e:

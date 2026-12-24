@@ -1,8 +1,8 @@
 import json
 import urllib.request
 
-from fallacy_detector.adapters.llm.base import LLMAdapter
-from fallacy_detector.core.classifier import build_batch_prompt, build_prompt, parse_batch_response, parse_response
+from fallacy_detector.adapters.llm.base import LLMAdapter, Reply
+from fallacy_detector.core.classifier import build_prompt, parse_response
 from fallacy_detector.core.fallacies import FallacyResult
 
 
@@ -11,7 +11,7 @@ class OllamaAdapter(LLMAdapter):
         self._model = model
         self._url = f"{base_url}/api/chat"
 
-    def _chat(self, prompt: str) -> str:
+    def _chat(self, prompt: str) -> dict:
         payload = json.dumps({
             "model": self._model,
             "messages": [{"role": "user", "content": prompt}],
@@ -23,10 +23,11 @@ class OllamaAdapter(LLMAdapter):
             headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req) as resp:
-            return json.loads(resp.read())["message"]["content"]
+            return json.loads(resp.read())
 
     def classify(self, transcript: str, context: list[str]) -> FallacyResult | None:
-        return parse_response(self._chat(build_prompt(transcript, context)), transcript)
+        return parse_response(self._chat(build_prompt(transcript, context))["message"]["content"], transcript)
 
-    def classify_all(self, transcript: str) -> list[FallacyResult]:
-        return parse_batch_response(self._chat(build_batch_prompt(transcript)), transcript)
+    def ask(self, prompt: str) -> Reply:
+        data = self._chat(prompt)
+        return Reply(data["message"]["content"], cut_off=data.get("done_reason") == "length")

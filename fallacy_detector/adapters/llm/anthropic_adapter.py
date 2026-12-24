@@ -1,7 +1,9 @@
 import anthropic
-from fallacy_detector.adapters.llm.base import LLMAdapter
-from fallacy_detector.core.classifier import build_batch_prompt, build_prompt, parse_batch_response, parse_response
+from fallacy_detector.adapters.llm.base import LLMAdapter, Reply
+from fallacy_detector.core.classifier import build_prompt, parse_response
 from fallacy_detector.core.fallacies import FallacyResult
+
+BATCH_MAX_TOKENS = 2048  # answer room per part; unused room is never billed
 
 
 class AnthropicAdapter(LLMAdapter):
@@ -18,11 +20,13 @@ class AnthropicAdapter(LLMAdapter):
         )
         return parse_response(message.content[0].text, transcript)
 
-    def classify_all(self, transcript: str) -> list[FallacyResult]:
-        prompt = build_batch_prompt(transcript)
+    def ask(self, prompt: str) -> Reply:
         message = self._client.messages.create(
             model=self._model,
-            max_tokens=1024,
+            max_tokens=BATCH_MAX_TOKENS,
             messages=[{"role": "user", "content": prompt}],
         )
-        return parse_batch_response(message.content[0].text, transcript)
+        if message.stop_reason == "refusal":
+            raise RuntimeError("the model refused to answer")
+        text = "".join(block.text for block in message.content if block.type == "text")
+        return Reply(text, cut_off=message.stop_reason == "max_tokens")

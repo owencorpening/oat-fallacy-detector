@@ -4,7 +4,7 @@ import threading
 import time
 import numpy as np
 
-from fallacy_detector.adapters.llm.base import LLMAdapter
+from fallacy_detector.adapters.llm.base import LLMAdapter, PartProblem
 from fallacy_detector.adapters.stt.base import STTAdapter
 from fallacy_detector.transport.base import AudioSource
 
@@ -18,6 +18,10 @@ def _dot_progress(label: str, stop: threading.Event) -> None:
     while not stop.wait(3.0):
         print(".", end="", file=sys.stderr, flush=True)
     print("", file=sys.stderr)
+
+
+def _describe(problem: PartProblem, parts: int) -> str:
+    return f'part {problem.part} of {parts} (starts "{problem.opening}"): {problem.message}'
 
 
 class Pipeline:
@@ -50,7 +54,8 @@ class Pipeline:
             raise
         _err("\nStream ended.")
 
-    def run_batch(self) -> None:
+    def run_batch(self) -> bool:
+        """Transcribe everything, then classify it. False if any of the transcript could not be checked."""
         chunks: list[str] = []
         stop = threading.Event()
         t = threading.Thread(target=_dot_progress, args=("Transcribing", stop), daemon=True)
@@ -68,29 +73,39 @@ class Pipeline:
 
         if not chunks:
             _err("No speech detected.")
-            return
+            return True
 
         full = " ".join(chunks)
         stop2 = threading.Event()
         t2 = threading.Thread(target=_dot_progress, args=("Analyzing", stop2), daemon=True)
         t2.start()
         try:
-            results = self._llm.classify_all(full)
+            batch = self._llm.classify_all(full)
         except Exception as e:
             stop2.set()
             t2.join()
             _err(f"Error: {e}")
-            return
+            return False
         finally:
             stop2.set()
             t2.join()
 
         seen: set[str] = set()
-        for result in results:
+        for result in batch.results:
             key = f"{result.name}:{result.trigger_phrase.lower()}"
             if key not in seen:
                 seen.add(key)
                 print(str(result), flush=True)
+
+        for problem in batch.warnings:
+            _err(f"Warning: {_describe(problem, batch.parts)}")
+        for problem in batch.failed:
+            _err(f"Error: not checked: {_describe(problem, batch.parts)}")
+        if batch.failed:
+            _err(f"Incomplete: {len(batch.failed)} of {batch.parts} part(s) could not be checked.")
+        elif not batch.results and not batch.warnings:
+            _err("No fallacies found.")
+        return not batch.failed
 
     def _classify(self, transcript: str) -> None:
         try:

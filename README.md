@@ -58,6 +58,16 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | HTTP stream | `--source stream --url <url>` | `fallacy-detector --source stream --url http://...` |
 | YouTube | `--source youtube --url <url>` | `fallacy-detector --source youtube --url https://youtu.be/...` |
 
+## Results and exit status
+
+By default the whole recording is transcribed first, then checked. (`--realtime` checks each chunk as it arrives instead; this section doesn't apply to it.) Flags go to stdout, everything else to stderr:
+
+- **Clean:** stderr says `No fallacies found.`; exit status 0.
+- **A reply was cut off:** its complete entries are kept, with a warning on stderr that some may be missing; exit status 0.
+- **Part of the transcript couldn't be checked** (failed request or unreadable reply): stderr names the part and its first words, flags from the other parts are still printed, and the exit status is 1.
+
+**Long transcripts take more requests.** The transcript is sent in parts of up to 6,000 characters, one request each, split at sentence ends. An hour of speech (about 51,000 characters) is roughly 9 to 14 requests instead of one. Every request repeats the instructions, and later ones include 600 characters of earlier text, which adds about 900 input tokens per part. At Claude Haiku 4.5's list price ($1 per million input tokens, $5 per million output) that hour costs an estimated 2 to 3 cents for input, up from about 1.5, plus the answers: at most 1 cent per part (2,048 tokens), usually far less. These are estimates at 4 characters per token, not measured bills. Transcription cost doesn't change.
+
 ## Configuration
 
 All options live in `config.yaml`. `fallacy-detector` reads `./config.yaml` if there is one in the current folder, otherwise the default config that ships with the package; `--config path/to/file.yaml` picks another. The defaults are `groq` for transcription (model `whisper-large-v3-turbo`) and `anthropic` for classification (model `claude-haiku-4-5-20251001`), so both `GROQ_API_KEY` and `ANTHROPIC_API_KEY` must be set. Use `--stt whisper-local` or `--llm ollama` to run either step locally instead.

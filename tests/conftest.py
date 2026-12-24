@@ -3,7 +3,7 @@ import struct
 import numpy as np
 import pytest
 
-from fallacy_detector.adapters.llm.base import LLMAdapter
+from fallacy_detector.adapters.llm.base import BatchResult, LLMAdapter, Reply
 from fallacy_detector.adapters.stt.base import STTAdapter
 from fallacy_detector.core.fallacies import FallacyResult
 
@@ -50,9 +50,30 @@ class FixedLLM(LLMAdapter):
         self.calls.append((transcript, context))
         return self._result
 
-    def classify_all(self, transcript: str) -> list[FallacyResult]:
+    def ask(self, prompt: str) -> Reply:
+        raise AssertionError("FixedLLM answers classify_all directly")
+
+    def classify_all(self, transcript: str) -> BatchResult:
         self.batch_calls.append(transcript)
-        return [self._result] if self._result else []
+        return BatchResult(results=[self._result] if self._result else [])
+
+
+class ScriptedLLM(LLMAdapter):
+    """Batch mode with fake raw replies: a str, a Reply, an exception, or a function of the prompt."""
+
+    def __init__(self, reply):
+        self._reply = reply
+        self.prompts: list[str] = []
+
+    def classify(self, transcript: str, context: list[str]) -> FallacyResult | None:
+        raise AssertionError("batch mode must not call classify")
+
+    def ask(self, prompt: str) -> Reply:
+        self.prompts.append(prompt)
+        reply = self._reply(prompt) if callable(self._reply) else self._reply
+        if isinstance(reply, Exception):
+            raise reply
+        return reply if isinstance(reply, Reply) else Reply(reply)
 
 
 @pytest.fixture

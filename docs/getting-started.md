@@ -68,7 +68,7 @@ After a few seconds you should see:
 [FALSE DICHOTOMY 0.89] "if you don't support this policy, you clearly don't care about the country"
 ```
 
-Nothing is printed for clean audio. `Ctrl+C` to stop.
+`Ctrl+C` to stop. Without `--realtime`, a clean recording ends with `No fallacies found.` on stderr; with it, nothing is printed for clean audio.
 
 ## Test with a file instead
 
@@ -92,7 +92,9 @@ Audio streams in real time — output appears chunk by chunk as it plays through
 
 ## Troubleshooting
 
-**No output at all** — the audio may be clean. Try speaking more clearly, or lower the Whisper model size check (`tiny` sometimes misses quieter speech — try `base` in `config.yaml`).
+**`Error: not checked: part 2 of 9 …`** — that part of the transcript got no usable answer, so it may contain fallacies that aren't listed. The message gives the reason; the exit status is 1. Run it again, or check your API key and credit if every part failed.
+
+**No flags** — `No fallacies found.` means the whole transcript was checked. If you expected some, the transcription may have missed them. Try speaking more clearly, or lower the Whisper model size check (`tiny` sometimes misses quieter speech — try `base` in `config.yaml`).
 
 **`sounddevice` error on startup** — your system may need `portaudio`:
 ```bash
