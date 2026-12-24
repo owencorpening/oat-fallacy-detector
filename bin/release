@@ -300,7 +300,7 @@ class Release:
             return "The version and changelog are as they were." if self.before else "Nothing was changed."
         if self.pr:
             return (f"The PR is still open: {self.pr}\nYour checkout is back on {BASE} with the old version. To go on, fix the cause, then either merge "
-                    f"that PR yourself and follow Releasing in the README from the tag, or close it, delete the branch {self.branch}, and run this again.")
+                    f"that PR yourself and follow Releasing in the README from the tag, or close it, delete the branch, and run this again:\n  git branch -D {self.branch}; git push origin --delete {self.branch}")
         git("branch", "-q", "-D", self.branch, check=False)
         if self.pushed and git("ls-remote", "--heads", "origin", self.branch, check=False).stdout.strip():
             return (f"Your checkout is back on {BASE} with the old version. The branch {self.branch} is on GitHub without a PR. "
@@ -385,6 +385,7 @@ def main(argv=None):
     p.add_argument("version", help="the new version, like 0.1.6")
     p.add_argument("--dry-run", action="store_true", help="everything except the commit, push, PR and merge; the checkout is put back")
     args = p.parse_args(argv)
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # even when started in the background
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     release = Release(args.version, args.dry_run)
     try:
