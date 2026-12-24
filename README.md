@@ -147,6 +147,21 @@ Definitions and examples: [docs/fallacies.md](https://github.com/owencorpening/o
 
 See [docs/competitors.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/competitors.md) for a sourced comparison.
 
+## Releasing
+
+For the maintainer, from a clean `master`:
+
+```bash
+bin/release 0.1.6 --dry-run   # everything except the commit, push, PR and merge
+bin/release 0.1.6
+```
+
+It bumps the version, dates the "Unreleased" section of CHANGELOG.md, runs the Python and Worker tests, builds the wheel and sdist into `dist/`, checks their files, version and size, installs the wheel in a new environment, then opens and merges a PR once its checks pass. If anything fails, or you press Ctrl+C, it undoes its edits and says how to go on.
+
+It never tags, publishes or deploys. It ends with "Your steps", filled in for that release: pushing the tag (which publishes to PyPI at once, and can't be undone), checking the PyPI page, and deploying the demo Worker if it changed.
+
+A change that users will notice adds a line under "Unreleased" in the same PR.
+
 ## License
 
 MIT. See [LICENSE](https://github.com/owencorpening/oat-fallacy-detector/blob/master/LICENSE).

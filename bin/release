@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+"""One command for everything in a release that a script can do.
+
+    bin/release 0.1.6             test, build, check and merge the release
+    bin/release 0.1.6 --dry-run   the same, without the commit, push, PR and merge
+
+It never pushes a tag, uploads to PyPI or deploys: those are printed at the end
+as "Your steps". If anything fails, or you press Ctrl+C, the version and
+changelog edits are undone. Needs git, gh, npm and this repo's .venv.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import time
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE = "master"
+REPO = "owencorpening/oat-fallacy-detector"
+PACKAGE = "fallacy-detector"
+STEM = "fallacy_detector"
+PUBLISHER_ISSUE = 26  # PyPI's trusted publisher still names the old repo
+SIZE_LIMIT = 200_000  # bytes, for the wheel and for the sdist; both were about 50 KB at 0.1.5
+
+CHANGELOG = "CHANGELOG.md"
+VERSION_LINES = {  # every place the version lives
+    "pyproject.toml": re.compile(r'^(version = ")([^"]+)(")$', re.M),
+    "fallacy_detector/__init__.py": re.compile(r'^(__version__ = ")([^"]+)(")$', re.M),
+}
+DATA_FILES = ["fallacy_detector/default_config.yaml", "fallacy_detector/transport/phone_client/client.html"]
+WHEEL_INFO = ["METADATA", "RECORD", "WHEEL", "entry_points.txt", "top_level.txt", "licenses/LICENSE"]
+SDIST_EXTRA = ["LICENSE", "MANIFEST.in", "PKG-INFO", "README.md", "pyproject.toml", "setup.cfg"] + [
+    "fallacy_detector.egg-info/" + f
+    for f in ("PKG-INFO", "SOURCES.txt", "dependency_links.txt", "entry_points.txt", "requires.txt", "top_level.txt")]
+PAID_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "GROQ_API_KEY")
+
+
+class Stop(Exception):
+    """A reason to stop, in words for the person running this."""
+
+
+# --- running things ---
+
+def say(text=""):
+    print(text, flush=True)
+
+
+def git(*args, check=True):
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    if check and r.returncode:
+        raise Stop(f"git {' '.join(args)} failed:\n{(r.stderr or r.stdout).strip()}")
+    return r.stdout.strip() if check else r
+
+
+def gh(*args):
+    try:
+        return subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(args, 127, "", "gh isn't installed")
+
+
+def step(name, cmd, cwd=ROOT, fix=""):
+    """Run one check. Its output is shown only if it fails."""
+    say(f"  {name} ...")
+    # No test may reach a paid service, so none of them gets a key.
+    env = {k: v for k, v in os.environ.items() if k not in PAID_KEYS}
+    try:
+        r = subprocess.run([str(c) for c in cmd], cwd=cwd, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except FileNotFoundError:
+        raise Stop(f"{name}: {cmd[0]} isn't installed.") from None
+    if r.returncode:
+        raise Stop(f"{name} failed:\n\n{r.stdout.strip()}\n" + (f"\n{fix}" if fix else ""))
+    return r.stdout
+
+
+# --- versions and the changelog ---
+
+def parse(version):
+    if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version):
+        raise Stop(f'"{version}" isn\'t a version like 0.1.6.')
+    return tuple(map(int, version.split(".")))
+
+
+def current_version(texts):
+    found = {}
+    for name, line in VERSION_LINES.items():
+        hits = line.findall(texts[name])
+        if len(hits) != 1:
+            raise Stop(f"{name} should have one version line, and has {len(hits)}.")
+        found[name] = hits[0][1]
+    if len(set(found.values())) > 1:
+        raise Stop("The version differs: " + ", ".join(f"{v} in {n}" for n, v in found.items()) + ".")
+    return next(iter(found.values()))
+
+
+def release_changelog(text, version, today):
+    """Move what is under "Unreleased" to a dated heading, leaving "Unreleased" empty."""
+    m = re.search(r"^## Unreleased[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        raise Stop(f'{CHANGELOG} has no "## Unreleased" heading.')
+    entries = m.group(1).strip()
+    done = re.search(rf"^## {re.escape(version)}\b", text, re.M)
+    if not re.search(r"^\s*[-*] ", entries, re.M):
+        raise Stop(f'"Unreleased" in {CHANGELOG} is empty, so there is nothing to release.' + (
+            f" It already has a section for {version}: if that release is merged, only your steps are left (README, Releasing)." if done else ""))
+    if done:
+        raise Stop(f"{CHANGELOG} already has a section for {version}. Put its entries and the unreleased ones together first.")
+    return text[:m.start()] + f"## Unreleased\n\n## {version} - {today}\n\n{entries}\n\n" + text[m.end():]
+
+
+# --- the package ---
+
+def expected_files(version, tracked):
+    """Exactly what the wheel and the sdist should hold."""
+    code = [f for f in tracked if f.startswith(STEM + "/") and f.endswith(".py")] + DATA_FILES
+    wheel = set(code) | {f"{STEM}-{version}.dist-info/{f}" for f in WHEEL_INFO}
+    sdist = {f"{STEM}-{version}/{f}" for f in code + SDIST_EXTRA}
+    return wheel, sdist
+
+
+def compare(name, found, expected):
+    extra, missing = sorted(set(found) - expected), sorted(expected - set(found))
+    if extra or missing:
+        raise Stop(f"{name} doesn't hold what it should."
+                   + "".join(f"\n  unexpected: {f}" for f in extra) + "".join(f"\n  missing: {f}" for f in missing))
+
+
+def check_package(wheel, sdist, version, tracked):
+    want_wheel, want_sdist = expected_files(version, tracked)
+    with zipfile.ZipFile(wheel) as z:
+        compare(wheel.name, [n for n in z.namelist() if not n.endswith("/")], want_wheel)
+        inside = {"METADATA": z.read(f"{STEM}-{version}.dist-info/METADATA").decode(),
+                  "__init__.py": z.read(f"{STEM}/__init__.py").decode()}
+    with tarfile.open(sdist) as t:
+        compare(sdist.name, [m.name for m in t.getmembers() if not m.isdir()], want_sdist)
+        inside["PKG-INFO"] = t.extractfile(f"{STEM}-{version}/PKG-INFO").read().decode()
+    for name, text in inside.items():
+        said = re.search(r'^(?:Version: |__version__ = ")([^"\n]+)', text, re.M)
+        if not said or said.group(1) != version:
+            raise Stop(f"{name} in the package doesn't say version {version}.")
+    for f in (wheel, sdist):
+        if f.stat().st_size > SIZE_LIMIT:
+            raise Stop(f"{f.name} is {f.stat().st_size:,} bytes, over the limit of {SIZE_LIMIT:,}. If that's right, raise SIZE_LIMIT in bin/release.")
+
+
+# --- the release ---
+
+class Release:
+    def __init__(self, version, dry_run):
+        self.version, self.dry_run = version, dry_run
+        self.tag, self.branch = f"v{version}", f"release-{version}"
+        self.before = {}      # file name -> its text before this run
+        self.committed = self.pushed = self.merged = False
+        self.pr = self.commit = ""
+        self.files = []
+
+    def preflight(self):
+        branch = git("rev-parse", "--abbrev-ref", "HEAD")
+        if branch != BASE:
+            raise Stop(f"You're on {branch}. Releases are made from {BASE}: git checkout {BASE}")
+        if git("status", "--porcelain"):
+            raise Stop("There are uncommitted changes. Commit them or put them aside first (git status shows them).")
+        new = parse(self.version)
+        python = ROOT / ".venv/bin/python"
+        if not python.exists():
+            raise Stop("There is no .venv here. Make it: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt")
+        if subprocess.run([str(python), "-c", "import build"], cwd=ROOT / "docs", capture_output=True).returncode:
+            raise Stop("The build tool isn't in .venv. Add it: .venv/bin/pip install -r requirements.txt")
+        git("pull", "--ff-only", "--tags", "origin", BASE)
+        if git("rev-list", f"origin/{BASE}..HEAD"):
+            raise Stop(f"{BASE} here has commits that aren't on GitHub. Push them or move them to a branch first.")
+        texts = {name: (ROOT / name).read_text(encoding="utf-8") for name in [*VERSION_LINES, CHANGELOG]}
+        now = current_version(texts)
+        if new < parse(now):
+            raise Stop(f"{self.version} is lower than the present version, {now}.")
+        if git("tag", "-l", self.tag) or git("ls-remote", "--tags", "origin", f"refs/tags/{self.tag}"):
+            raise Stop(f"{self.tag} is already tagged, so {self.version} is released. Pick a higher version.")
+        if git("branch", "--list", self.branch) or git("ls-remote", "--heads", "origin", self.branch):
+            raise Stop(f"The branch {self.branch} already exists, from an earlier try. Finish or close its PR and delete the branch first.")
+        if not self.dry_run and gh("auth", "status").returncode:
+            raise Stop("gh isn't signed in: gh auth login")
+        self.last_tag = git("describe", "--tags", "--abbrev=0", "--match", "v*", check=False).stdout.strip()
+        return python, texts, now
+
+    def bump(self, texts, now):
+        changed = {CHANGELOG: release_changelog(texts[CHANGELOG], self.version, datetime.date.today().isoformat())}
+        for name, line in VERSION_LINES.items():
+            changed[name] = line.sub(rf"\g<1>{self.version}\g<3>", texts[name])
+        self.before = texts
+        for name, text in changed.items():
+            (ROOT / name).write_text(text, encoding="utf-8")
+        say(f"Version {now} -> {self.version}, and {CHANGELOG} dated.")
+
+    def check(self, python):
+        say("Checks")
+        step("Python tests", [python, "-m", "pytest", "-q"])
+        step("Worker: npm ci", ["npm", "ci", "--no-audit", "--no-fund"], ROOT / "worker")
+        step("Worker tests", ["npm", "test"], ROOT / "worker")
+
+    def build(self, python):
+        say("Package")
+        dist = ROOT / "dist"
+        wheel, sdist = dist / f"{STEM}-{self.version}-py3-none-any.whl", dist / f"{STEM}-{self.version}.tar.gz"
+        for old in (wheel, sdist):
+            old.unlink(missing_ok=True)
+        step("Build", [python, "-m", "build", "--outdir", dist, ROOT], ROOT / "docs")
+        check_package(wheel, sdist, self.version, git("ls-files").splitlines())
+        say("  Files, version and size are right.")
+        # On disk under build/ (ignored by git): the installed packages are large, and /tmp can be memory.
+        trial = ROOT / "build" / "release-check"
+        shutil.rmtree(trial, ignore_errors=True)
+        try:
+            step("Install the wheel in a new environment", [python, "-m", "venv", trial])
+            step("Install its dependencies (this can take a minute)", [trial / "bin/pip", "install", "-q", wheel], trial)
+            if "usage:" not in step("Run fallacy-detector --help", [trial / "bin/fallacy-detector", "--help"], trial):
+                raise Stop("fallacy-detector --help printed no usage text.")
+        finally:
+            shutil.rmtree(trial, ignore_errors=True)
+        for f in (wheel, sdist):
+            say(f"  {f}\n    {f.stat().st_size:,} bytes, SHA-256 {hashlib.sha256(f.read_bytes()).hexdigest()}")
+        touched = git("diff", "--name-only", "HEAD").splitlines() + git("ls-files", "--others", "--exclude-standard").splitlines()
+        dirty = [f for f in touched if f not in self.before]
+        if dirty:
+            raise Stop("The checks or the build changed other files: " + ", ".join(dirty))
+
+    def merge(self):
+        say("Pull request")
+        git("checkout", "-q", "-b", self.branch)
+        self.committed = True
+        git("add", *self.before)
+        git("commit", "-q", "-m", f"Release {self.version}")
+        head = git("rev-parse", "HEAD")
+        self.pushed = True  # set first: a push that fails partway may still have arrived
+        git("push", "-q", "-u", "origin", self.branch)
+        body = f"Version {self.version} and its changelog section. Tests, build and package checks passed in bin/release.\n\nNothing is published by merging this: that happens when the tag {self.tag} is pushed."
+        r = gh("pr", "create", "--repo", REPO, "--base", BASE, "--head", self.branch, "--title", f"Release {self.version}", "--body", body)
+        if r.returncode:
+            raise Stop("gh couldn't open the PR:\n" + r.stderr.strip())
+        self.pr = r.stdout.strip().splitlines()[-1]
+        say(f"  {self.pr}")
+        self.wait_for_checks()
+        r = gh("pr", "merge", self.pr, "--merge", "--match-head-commit", head)
+        if r.returncode:
+            raise Stop("gh couldn't merge the PR:\n" + r.stderr.strip())
+        self.merged = True
+        r = gh("pr", "view", self.pr, "--json", "mergeCommit", "--jq", ".mergeCommit.oid")
+        self.commit = r.stdout.strip()
+        git("checkout", "-q", BASE)
+        git("push", "-q", "origin", "--delete", self.branch, check=False)  # GitHub may have deleted it already
+        git("branch", "-q", "-D", self.branch)
+        git("pull", "-q", "--ff-only", "origin", BASE)
+        if not re.fullmatch(r"[0-9a-f]{40}", self.commit) or git("merge-base", "--is-ancestor", self.commit, "HEAD", check=False).returncode:
+            raise Stop("GitHub's merge commit isn't in your checkout yet. Run git pull, and find it with git log.")
+        say(f"  Merged as {self.commit[:7]}.")
+
+    def wait_for_checks(self, patience=120, limit=1800):
+        """Wait for the PR's checks. GitHub takes a moment to list them, and this repo always has some."""
+        start, said = time.monotonic(), False
+        while True:
+            r = gh("pr", "checks", self.pr, "--json", "name,bucket")
+            try:
+                checks = json.loads(r.stdout) if r.stdout.strip() else []
+            except ValueError:
+                checks = []
+            waited = time.monotonic() - start
+            bad = [c["name"] for c in checks if c["bucket"] in ("fail", "cancel")]
+            if bad:
+                raise Stop("A check failed on the PR: " + ", ".join(bad))
+            if checks and all(c["bucket"] in ("pass", "skipping") for c in checks):
+                say(f"  {len(checks)} checks passed.")
+                return
+            if not checks and waited > patience:
+                raise Stop("The PR's checks never started. " + r.stderr.strip())
+            if waited > limit:
+                raise Stop("The PR's checks are still running after 30 minutes.")
+            if not said:
+                say("  Waiting for the PR's checks ...")
+                said = True
+            time.sleep(float(os.environ.get("RELEASE_POLL", "10")))
+
+    def undo(self):
+        """Put the checkout back, and return what the person needs to know."""
+        if self.merged:
+            return (f"The PR is merged ({self.pr}), so {self.version} is on {BASE}. Nothing is tagged or published. "
+                    f"Run git checkout {BASE} && git pull, then follow Releasing in the README from the tag.")
+        if self.committed:
+            git("checkout", "-q", "-f", BASE, check=False)
+        for name, text in self.before.items():
+            (ROOT / name).write_text(text, encoding="utf-8")
+        if not self.committed:
+            return "The version and changelog are as they were." if self.before else "Nothing was changed."
+        if self.pr:
+            return (f"The PR is still open: {self.pr}\nYour checkout is back on {BASE} with the old version. To go on, fix the cause, then either merge "
+                    f"that PR yourself and follow Releasing in the README from the tag, or close it, delete the branch, and run this again:\n  git branch -D {self.branch}; git push origin --delete {self.branch}")
+        git("branch", "-q", "-D", self.branch, check=False)
+        if self.pushed and git("ls-remote", "--heads", "origin", self.branch, check=False).stdout.strip():
+            return (f"Your checkout is back on {BASE} with the old version. The branch {self.branch} is on GitHub without a PR. "
+                    f"Delete it, then run this again: git push origin --delete {self.branch}")
+        return f"Your checkout is back on {BASE} with the old version. Nothing is on GitHub."
+
+    def your_steps(self):
+        commit = self.commit or "<merge commit>"
+        steps = []
+        r = gh("issue", "view", str(PUBLISHER_ISSUE), "--repo", REPO, "--json", "state", "--jq", ".state")
+        state = r.stdout.strip() if r.returncode == 0 else ""
+        if state != "CLOSED":
+            steps.append(f"""Fix PyPI's trusted publisher first, or the publish job will be rejected.
+{'Issue #%d is open.' % PUBLISHER_ISSUE if state else "gh couldn't tell if issue #%d is still open. If it's closed, skip this." % PUBLISHER_ISSUE} https://github.com/{REPO}/issues/{PUBLISHER_ISSUE}
+On https://pypi.org/manage/project/{PACKAGE}/settings/publishing/ add a GitHub publisher:
+  Owner:        owencorpening
+  Repository:   oat-fallacy-detector
+  Workflow:     release.yml
+  Environment:  pypi
+Then remove the old one, and close the issue.""")
+        steps.append(f"""Tag the merge commit and push the tag.
+THIS PUBLISHES TO PYPI AT ONCE. A version on PyPI can't be replaced or reused.
+  git tag {self.tag} {commit}
+  git push origin {self.tag}""")
+        steps.append(f"""Watch the publish job until it passes.
+  gh run list --repo {REPO} --workflow release.yml --limit 1
+  gh run watch --repo {REPO} --exit-status <the ID it shows>""")
+        steps.append(f"""Check the page: https://pypi.org/project/{PACKAGE}/{self.version}/
+PyPI has no listing fields to fill in. The page is made from README.md and pyproject.toml.
+{self.page_changes()}""")
+        worker = self.changed("worker")
+        if worker or not self.last_tag:
+            steps.append(f"""Deploy the demo Worker, unless you have since these changed: {', '.join(worker) or 'worker/'}
+  cd {ROOT / 'worker'} && npx wrangler deploy
+Then check it (docs/demo-worker.md):
+{self.worker_check()}""")
+        say()
+        say("Your steps (DRY RUN: nothing was committed, pushed or merged)" if self.dry_run else "Your steps")
+        for n, text in enumerate(steps, 1):
+            first, *rest = text.split("\n")
+            say(f"\n{n}. {first}")
+            for line in rest:
+                say("   " + line if line else "")
+
+    def changed(self, *paths):
+        return git("diff", "--name-only", self.last_tag, "HEAD", "--", *paths).splitlines() if self.last_tag else []
+
+    def page_changes(self):
+        if not self.last_tag:
+            return "There is no earlier tag to compare with."
+        import tomllib  # Python 3.11 or newer
+        old = tomllib.loads(git("show", f"{self.last_tag}:pyproject.toml"))["project"]
+        new = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        fields = ["README.md"] if self.changed("README.md") else []
+        fields += [k for k in sorted({*old, *new}) if k != "version" and old.get(k) != new.get(k)]
+        return f"Changed since {self.last_tag}, besides the version: " + (", ".join(fields) or "nothing") + "."
+
+    def worker_check(self):
+        doc = (ROOT / "docs/demo-worker.md").read_text(encoding="utf-8")
+        address = re.search(r"https://fallacy-detector\.([\w-]+)\.workers\.dev", doc)
+        m = re.search(r"Check it:\n\s*```sh\n(.*?)```\n(.*?)(?=^\d+\. |^## |\Z)", doc, re.M | re.S)
+        if not m or not address:
+            return "  Follow the checks in docs/demo-worker.md."
+        text = m.group(1) + m.group(2).rstrip()
+        return "\n".join("  " + line.strip() for line in text.replace("<subdomain>", address.group(1)).splitlines())
+
+    def run(self):
+        python, texts, now = self.preflight()
+        self.bump(texts, now)
+        self.check(python)
+        self.build(python)
+        if self.dry_run:
+            self.undo()
+            self.before = {}
+        else:
+            self.merge()
+        self.your_steps()
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="bin/release", description="Test, build, check and merge a release. Never tags, publishes or deploys.")
+    p.add_argument("version", help="the new version, like 0.1.6")
+    p.add_argument("--dry-run", action="store_true", help="everything except the commit, push, PR and merge; the checkout is put back")
+    args = p.parse_args(argv)
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # even when started in the background
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
+    release = Release(args.version, args.dry_run)
+    try:
+        release.run()
+        return 0
+    except Stop as e:
+        why = str(e)
+    except KeyboardInterrupt:
+        why = "Stopped by you."
+    except Exception as e:  # a bug here must still put the files back
+        why = f"Unexpected error: {type(e).__name__}: {e}"
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # a second Ctrl+C can't interrupt the undo
+    say()
+    print(f"bin/release: {why}\n{release.undo()}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
