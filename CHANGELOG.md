@@ -8,6 +8,7 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 - Reads transcripts: `--source text` takes plain text, `.srt` and `.vtt`, and `--file -` reads stdin. `--source youtube` uses the video's captions when it has them; `--audio` forces the audio. (#35)
 - `--llm openai` works, with OpenAI or any server that has the Chat Completions API. Not yet run against the real OpenAI service. (#37)
 - Each flag says why it was flagged and, where the source has times, when, with a YouTube link that opens there. `--format json` gives the same for scripts. (#38)
+- Recordings are transcribed in pieces of up to 10 minutes cut at pauses, not every 15 seconds, so fewer words are lost and times are more exact. Part of a recording that can't be transcribed is reported, and the command exits 1. `chunk_seconds` now only matters with `--realtime`. (#34)
 - Demo Worker: a reply it can't read is an error, not a clean result. (#36) `/stats` also gives visitors, refusals by kind and the last 7 days. (#39)
 - README: a comparison with other tools, and a standard badge row. (#22, #23, #24)
 - The source package no longer includes the tests. (`bin/release`)

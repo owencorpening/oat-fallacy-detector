@@ -26,7 +26,7 @@ llm:
     reasoning_effort: none   # remove for a server that doesn't know it
 
 pipeline:
-  chunk_seconds: 15
+  chunk_seconds: 15   # with --realtime: length of each chunk
   context_window: 3   # number of previous chunks included in LLM context
   sample_rate: 16000
   phone:

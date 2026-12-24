@@ -68,6 +68,18 @@ class MySTTAdapter(STTAdapter):
         return result.text or ""
 ```
 
+That is enough: batch mode then sends it `chunk_seconds` of audio at a time. If
+the service can say when each phrase was spoken, batch mode can send long pieces,
+which loses fewer words:
+
+```python
+    piece_seconds = 600.0  # the longest audio it takes, 10 minutes here
+
+    def segments(self, audio: np.ndarray) -> Iterator[tuple[float, str]]:
+        for phrase in self._client.transcribe_with_times(audio):
+            yield phrase.start, phrase.text  # seconds from the start of this audio
+```
+
 2. Register it in `fallacy_detector/cli.py` inside `build_stt()`:
 
 ```python
@@ -97,6 +109,7 @@ from fallacy_detector.transport.base import AudioSource
 
 class MyAudioSource(AudioSource):
     timed = False  # True if it plays a recording from its start, so flags can show a time
+    live = True  # the audio is happening now: stopping it still transcribes what was heard
 
     def __init__(self, chunk_seconds: int = 5, sample_rate: int = 16000):
         self._chunk_seconds = chunk_seconds

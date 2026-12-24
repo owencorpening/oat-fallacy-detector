@@ -10,6 +10,8 @@ from fallacy_detector.transport.base import AudioSource
 
 
 class MicrophoneAudioSource(AudioSource):
+    live = True
+
     def __init__(self, chunk_seconds: float = 5.0, sample_rate: int = 16000):
         self._chunk_size = int(chunk_seconds * sample_rate)
         self._sample_rate = sample_rate

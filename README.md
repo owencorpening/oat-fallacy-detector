@@ -74,11 +74,14 @@ By default the whole recording is transcribed first, then checked. (`--realtime`
 
 - **Clean:** stderr says `No fallacies found.`; exit status 0.
 - **A reply was cut off:** its complete entries are kept, with a warning on stderr that some may be missing; exit status 0.
+- **Part of the recording couldn't be transcribed:** stderr gives the times that are missing, the rest is checked, and the exit status is 1. If the first piece fails, it stops there.
 - **Part of the transcript couldn't be checked** (failed request or unreadable reply): stderr names the part and its first words, flags from the other parts are still printed, and the exit status is 1.
 
 **For scripts, use `--format json`:** one object with the flags and whether the check was complete, or one object per line with `--realtime`. [docs/output.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md) describes both formats, how exact the times are, and what the reasons cost.
 
-**Long transcripts take more requests.** The transcript is sent in parts of up to 6,000 characters, one request each, split at sentence ends. An hour of speech (about 51,000 characters) is roughly 9 to 14 requests instead of one. Every request repeats the instructions, and later ones include 600 characters of earlier text, which adds about 900 input tokens per part. At Claude Haiku 4.5's list price ($1 per million input tokens, $5 per million output) that hour costs an estimated 2 to 3 cents for input, up from about 1.5, plus the answers: at most 2 cents per part (4,096 tokens), usually far less. These are estimates at 4 characters per token, not measured bills. Transcription cost doesn't change.
+**Long transcripts take more requests.** The transcript is sent in parts of up to 6,000 characters, one request each, split at sentence ends. An hour of speech (about 51,000 characters) is roughly 9 to 14 requests instead of one. Every request repeats the instructions, and later ones include 600 characters of earlier text, which adds about 900 input tokens per part. At Claude Haiku 4.5's list price ($1 per million input tokens, $5 per million output) that hour costs an estimated 2 to 3 cents for input, up from about 1.5, plus the answers: at most 2 cents per part (4,096 tokens), usually far less. These are estimates at 4 characters per token, not measured bills.
+
+**Recordings are transcribed in long pieces.** Without `--realtime`, audio goes to Whisper in pieces of up to 10 minutes, cut at a pause, because 15-second pieces cut words off. On a test speech that took the errors of the local `tiny` model from 22 to 15 in 583 words. An hour of audio is about 7 Groq requests instead of 240, for the same price (billed by length, $0.04 an hour on 2026-12-24). A microphone, phone or stream goes by the minute. Details: [docs/config.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md#how-audio-is-sent).
 
 ## Configuration
 
@@ -113,7 +116,7 @@ llm:
     reasoning_effort: none   # remove for a server that doesn't know it
 
 pipeline:
-  chunk_seconds: 15
+  chunk_seconds: 15   # with --realtime: length of each chunk
   context_window: 3   # number of previous chunks included in LLM context
   sample_rate: 16000
 ```

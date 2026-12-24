@@ -8,7 +8,7 @@ Audio source → STT adapter → LLM adapter → stdout
   transport/      adapters/stt/ adapters/llm/
 ```
 
-The pipeline pulls fixed-length audio chunks from a source, transcribes each chunk, then asks the LLM to classify it. Each chunk is processed in its own thread so audio capture never stalls waiting for inference.
+With `--realtime`, the pipeline pulls fixed-length audio chunks from a source, transcribes each chunk, then asks the LLM to classify it. Each chunk is processed in its own thread so audio capture never stalls waiting for inference.
 
 ## Components
 
@@ -27,7 +27,9 @@ Text skips this step and the STT adapter. `--source text` (a file or stdin) and 
 
 ### STT adapters (`fallacy_detector/adapters/stt/`)
 
-`STTAdapter.transcribe(chunk: np.ndarray) → str` — takes a chunk, returns a transcript string (empty string if nothing audible).
+`STTAdapter.transcribe(chunk: np.ndarray) → str` — takes a chunk, returns a transcript string (empty string if nothing audible). Realtime uses it.
+
+`STTAdapter.segments(audio) → (seconds, text) pairs` — the same for a long piece, with the time of each phrase. Batch mode uses it. `piece_seconds` is the longest piece the adapter takes; without one it still gets chunks.
 
 | Adapter | Key dep | Notes |
 |---------|---------|-------|
@@ -51,6 +53,7 @@ Text skips this step and the STT adapter. `--source text` (a file or stdin) and 
 | Module | Responsibility |
 |--------|----------------|
 | `pipeline.py` | Orchestrates chunk → STT → LLM → print loop |
+| `pieces.py` | Joins chunks into long pieces for batch mode, cut at pauses |
 | `transcript.py` | Reads plain text, `.srt` and `.vtt`; keeps each caption's start time |
 | `classifier.py` | Builds the LLM prompt; parses JSON response |
 | `fallacies.py` | `FallacyDefinition` list + `FallacyResult` dataclass |
@@ -63,11 +66,11 @@ Parses CLI args, reads `config.yaml`, wires up the chosen source/STT/LLM (no STT
 
 Ported from the web demo's Worker (`worker/src/analyze.js`):
 
-1. Transcribe everything, then split it into parts of up to 6,000 characters at line or sentence ends.
+1. Transcribe everything, in pieces of up to 10 minutes (1 minute from a live source) cut at pauses. A piece that fails is named and the rest goes on, unless it is the first. Then split the text into parts of up to 6,000 characters at line or sentence ends.
 2. Ask the model about each part in turn, with the 600 characters before it as context.
 3. Parse each reply, allowing code fences, surrounding text and a cut-off end. Only a real empty array counts as "no fallacies"; anything else unreadable marks the part as failed.
 4. Drop unsupported fallacy names and quotes that aren't in the part, and report the same fallacy on overlapping text once.
-5. Look up each quote's start time from the caption or audio chunk it begins in.
+5. Look up each quote's start time from the caption or Whisper phrase it begins in.
 6. Print flags to stdout, as text or JSON; warnings, failed parts or `No fallacies found.` go to stderr.
 
 ## Data flow (`--realtime`)

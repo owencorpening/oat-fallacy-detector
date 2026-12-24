@@ -82,5 +82,6 @@ class YouTubeAudioSource(StreamURLAudioSource):
     def __init__(self, url: str, chunk_seconds: float = 5.0, sample_rate: int = 16000):
         info = _audio_info(url)
         super().__init__(info["url"], chunk_seconds=chunk_seconds, sample_rate=sample_rate)
-        self.timed = not info.get("is_live")  # a live stream starts at "now", not at 0:00
+        self.live = bool(info.get("is_live"))
+        self.timed = not self.live  # a live stream starts at "now", not at 0:00
         self.video_url = watch_url(info)

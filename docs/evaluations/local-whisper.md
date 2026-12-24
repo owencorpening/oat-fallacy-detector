@@ -50,6 +50,15 @@ from 2016 and compared it with the official text (583 words), on a Ryzen 7
 Seven of the errors appear in every run. They look like places where the
 speaker left the written text, so 7 is about the best score possible.
 
+**Update, 2026-12-24:** the tool now sends files whole, or in pieces of up to
+10 minutes cut at a pause ([#34](https://github.com/owencorpening/oat-fallacy-detector/issues/34)).
+The table and the text below describe how it was before. Measured again with
+the new code, on the same speech and computer:
+
+MEASURED
+
+The default model is still `tiny`; whether to change it is open in #34.
+
 ## Fit for this repo
 
 - **Cutting the audio into 15 s pieces costs the most.** Sending the whole file
