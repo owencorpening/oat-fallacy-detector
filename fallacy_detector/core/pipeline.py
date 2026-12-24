@@ -1,11 +1,15 @@
 import collections
+import json
 import sys
 import threading
-import time
-import numpy as np
+from dataclasses import replace
+from typing import TextIO
 
 from fallacy_detector.adapters.llm.base import LLMAdapter, NoAnswer, PartProblem
 from fallacy_detector.adapters.stt.base import STTAdapter
+from fallacy_detector.core.classifier import UnreadableReply
+from fallacy_detector.core.fallacies import FallacyResult
+from fallacy_detector.core.transcript import Cue, Transcript
 from fallacy_detector.transport.base import AudioSource
 
 
@@ -25,119 +29,206 @@ def _describe(problem: PartProblem, parts: int) -> str:
 
 
 class Pipeline:
+    """Prints flags to stdout as text or, if ``json_out`` is given, writes JSON there instead.
+
+    JSON is one object per batch run, or one per line in realtime. docs/output.md describes it.
+    """
+
     def __init__(
         self,
         source: AudioSource | None = None,
         stt: STTAdapter | None = None,
         llm: LLMAdapter | None = None,
         context_window: int = 3,
+        sample_rate: int = 16000,
+        json_out: TextIO | None = None,
     ):
         self._source = source
         self._stt = stt
         self._llm = llm
+        self._sample_rate = sample_rate
+        self._json_out = json_out
         self._context: collections.deque[str] = collections.deque(maxlen=context_window)
-        self._seen: collections.deque[str] = collections.deque(maxlen=10)
+        self._seen: collections.deque[tuple] = collections.deque(maxlen=10)
         self._stop = threading.Event()
         self._unchecked = False  # realtime: something could not be classified
+        self._ended = False  # realtime: the last line is written
         self._lock = threading.Lock()
+
+    def _heard(self):
+        """(start time or None, transcript) of every audio chunk with speech in it."""
+        timed = getattr(self._source, "timed", False) is True
+        samples = 0
+        for chunk in self._source.chunks():
+            start = samples / self._sample_rate if timed else None
+            if timed:
+                samples += len(chunk)
+            yield start, self._stt.transcribe(chunk)
+
+    def _write_json(self, value: dict) -> None:
+        print(json.dumps(value), file=self._json_out, flush=True)
+
+    # --- realtime ---
 
     def run(self) -> bool:
         """Realtime mode. False if any of the transcript could not be checked."""
         threads: list[threading.Thread] = []
         _err("Listening (waiting for audio)…")
         try:
-            for chunk in self._source.chunks():
+            for start, transcript in self._heard():
                 if self._stop.is_set():
                     break
-                transcript = self._stt.transcribe(chunk)
                 if transcript:
                     print(".", end="", file=sys.stderr, flush=True)
                     threads = [t for t in threads if t.is_alive()]
-                    threads.append(threading.Thread(target=self._classify, args=(transcript,), daemon=True))
+                    threads.append(threading.Thread(target=self._classify, args=(transcript, start), daemon=True))
                     threads[-1].start()
             if not self._stop.is_set():
                 for thread in threads:  # the last chunks' answers are still on their way
                     thread.join()
+        except KeyboardInterrupt:  # the usual way to stop listening
+            waiting = sum(t.is_alive() for t in threads)
+            _err("\nStopped." + (f" {waiting} chunk(s) not checked yet." if waiting else ""))
+            return self._end(waiting == 0)
         except BaseException as e:
             _err(f"\nrun() exited with {type(e).__name__}: {e}")
+            self._end(False)
             raise
         _err("\nStream ended.")
-        return not self._unchecked
+        return self._end(True)
+
+    def _end(self, finished: bool) -> bool:
+        with self._lock:
+            complete = finished and not self._unchecked
+            self._ended = True
+            if self._json_out:
+                self._write_json({"type": "end", "complete": complete})
+        return complete
+
+    def _classify(self, transcript: str, start: float | None = None) -> None:
+        try:
+            result = self._llm.classify(transcript, list(self._context))
+        except (NoAnswer, UnreadableReply) as e:  # this chunk only; keep listening
+            self._not_checked(e, transcript, start)
+            return
+        except Exception as e:
+            self._not_checked(e, transcript, start, stop=True)
+            return
+
+        self._context.append(transcript)
+        if not result:
+            return
+        result = self._timed(result, start, getattr(self._source, "video_url", None))
+        key = (result.name, result.trigger_phrase.lower(), start)
+        with self._lock:
+            if key in self._seen or self._ended:
+                return
+            self._seen.append(key)
+            if self._json_out:
+                self._write_json({"type": "flag", **result.as_dict()})
+            else:
+                print("\n" + "\n".join([str(result), *result.details()]), flush=True)
+
+    def _not_checked(self, error: Exception, transcript: str, start: float | None, stop: bool = False) -> None:
+        message = str(error) or type(error).__name__
+        with self._lock:
+            self._unchecked = True
+            if self._ended or self._stop.is_set():  # chunks already on their way fail the same way: say it once
+                return
+            if stop:
+                self._stop.set()
+                _err(f"\nError: {message}")
+            else:
+                _err(f'\nNot checked: "{" ".join(transcript.split()[:8])}": {message}')
+            if self._json_out:
+                self._write_json({"type": "error", "message": message,
+                                  **({} if start is None else {"start": round(start, 3)})})
+
+    @staticmethod
+    def _timed(result: FallacyResult, start: float | None, video_url: object) -> FallacyResult:
+        if start is None:
+            return result
+        link = f"{video_url}&t={int(start)}s" if isinstance(video_url, str) else None
+        return replace(result, start=start, link=link)
+
+    # --- batch ---
 
     def run_batch(self) -> bool:
         """Transcribe everything, then classify it. False if any of the transcript could not be checked."""
-        chunks: list[str] = []
+        cues: list[Cue] = []
+        warnings: list[str] = []
         stop = threading.Event()
         t = threading.Thread(target=_dot_progress, args=("Transcribing", stop), daemon=True)
         t.start()
         try:
-            for chunk in self._source.chunks():
-                transcript = self._stt.transcribe(chunk)
+            for start, transcript in self._heard():
                 if transcript:
-                    chunks.append(transcript)
-        except KeyboardInterrupt:
-            pass
+                    cues.append(Cue(start, transcript))
+        except KeyboardInterrupt:  # the usual way to stop recording
+            warnings.append("stopped early: only what was heard until then was checked")
+        except Exception as e:
+            self._report([], warnings, [f"transcription failed: {e}"])
+            raise
         finally:
             stop.set()
             t.join()
 
-        if not chunks:
+        if not cues:
             _err("No speech detected.")
+            self._report([], [*warnings, "no speech detected"], [])
             return True
 
-        return self.run_text(" ".join(chunks))
+        text = " ".join(cue.text for cue in cues)
+        return self.run_text(Transcript(text, cues, getattr(self._source, "video_url", None)), warnings)
 
-    def run_text(self, full: str) -> bool:
+    def _report(self, results: list[FallacyResult], warnings: list[str], errors: list[str]) -> None:
+        if self._json_out:
+            self._write_json({"complete": not errors, "flags": [r.as_dict() for r in results],
+                              "warnings": warnings, "errors": errors})
+            return
+        for result in results:
+            print("\n".join([str(result), *result.details()]), flush=True)
+
+    def run_text(self, transcript: Transcript, warnings: list[str] | None = None) -> bool:
         """Classify a finished transcript; needs no source or STT. False if any of it could not be checked."""
+        warnings = list(warnings or [])
         stop2 = threading.Event()
         t2 = threading.Thread(target=_dot_progress, args=("Analyzing", stop2), daemon=True)
         t2.start()
         try:
-            batch = self._llm.classify_all(full)
-        except Exception as e:
+            batch = self._llm.classify_all(transcript.text)
+        except BaseException as e:
             stop2.set()
             t2.join()
+            message = "stopped before the check finished" if isinstance(e, KeyboardInterrupt) else str(e)
+            self._report([], warnings, [message or type(e).__name__])
+            if not isinstance(e, Exception):
+                raise
             _err(f"Error: {e}")
             return False
         finally:
             stop2.set()
             t2.join()
 
-        seen: set[str] = set()
+        seen: set[tuple] = set()
+        results = []
         for result in batch.results:
-            key = f"{result.name}:{result.trigger_phrase.lower()}"
+            if result.position is not None:
+                result = self._timed(result, transcript.time_at(result.position), transcript.video_url)
+            key = (result.name, result.trigger_phrase.lower(), result.start)
             if key not in seen:
                 seen.add(key)
-                print(str(result), flush=True)
+                results.append(result)
+        warned = [_describe(problem, batch.parts) for problem in batch.warnings]
+        failed = [f"not checked: {_describe(problem, batch.parts)}" for problem in batch.failed]
+        self._report(results, warnings + warned, failed)
 
-        for problem in batch.warnings:
-            _err(f"Warning: {_describe(problem, batch.parts)}")
-        for problem in batch.failed:
-            _err(f"Error: not checked: {_describe(problem, batch.parts)}")
-        if batch.failed:
-            _err(f"Incomplete: {len(batch.failed)} of {batch.parts} part(s) could not be checked.")
-        elif not batch.results and not batch.warnings:
+        for message in warned:
+            _err(f"Warning: {message}")
+        for message in failed:
+            _err(f"Error: {message}")
+        if failed:
+            _err(f"Incomplete: {len(failed)} of {batch.parts} part(s) could not be checked.")
+        elif not results and not warned:
             _err("No fallacies found.")
-        return not batch.failed
-
-    def _classify(self, transcript: str) -> None:
-        try:
-            result = self._llm.classify(transcript, list(self._context))
-        except NoAnswer as e:  # this chunk only; keep listening
-            self._unchecked = True
-            _err(f'\nNot checked: "{" ".join(transcript.split()[:8])}": {e}')
-            return
-        except Exception as e:
-            with self._lock:  # chunks already on their way fail the same way: say it once
-                self._unchecked, first = True, not self._stop.is_set()
-                self._stop.set()
-            if first:
-                _err(f"\nError: {e}")
-            return
-
-        self._context.append(transcript)
-        if result:
-            key = f"{result.name}:{result.trigger_phrase.lower()}"
-            if key not in self._seen:
-                self._seen.append(key)
-                print(f"\n{result}", flush=True)
+        return not failed

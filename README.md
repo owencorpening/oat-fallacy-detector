@@ -11,7 +11,11 @@ Real-time CLI tool that listens to audio, transcribes it, and flags logical fall
 
 ```text
 [STRAW MAN 0.87] "so you're saying we should just ban everything"
+  at 12:34  https://www.youtube.com/watch?v=VIDEO_ID&t=754s
+  why: Turns a call for tighter rules into a call for a total ban.
 [AD HOMINEM 0.91] "why would we listen to her — she went bankrupt twice"
+  at 21:05  https://www.youtube.com/watch?v=VIDEO_ID&t=1265s
+  why: Attacks her finances instead of answering her argument.
 ```
 
 Audio comes from a microphone, local file, HTTP stream, or YouTube URL. It also reads transcripts: plain text, `.srt`, `.vtt`, and YouTube captions. By default, transcription runs on Groq's hosted Whisper and classification on Anthropic's Claude; the alternatives are local Whisper, a local Ollama model, and OpenAI or any server with the same API. All are swappable via `config.yaml`.
@@ -66,13 +70,15 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## Results and exit status
 
-By default the whole recording is transcribed first, then checked. (`--realtime` checks each chunk as it arrives instead; this section doesn't apply to it.) Flags go to stdout, everything else to stderr:
+By default the whole recording is transcribed first, then checked. (`--realtime` checks each chunk as it arrives instead. It exits with status 1 if any chunk couldn't be checked.) Flags go to stdout, everything else to stderr:
 
 - **Clean:** stderr says `No fallacies found.`; exit status 0.
 - **A reply was cut off:** its complete entries are kept, with a warning on stderr that some may be missing; exit status 0.
 - **Part of the transcript couldn't be checked** (failed request or unreadable reply): stderr names the part and its first words, flags from the other parts are still printed, and the exit status is 1.
 
-**Long transcripts take more requests.** The transcript is sent in parts of up to 6,000 characters, one request each, split at sentence ends. An hour of speech (about 51,000 characters) is roughly 9 to 14 requests instead of one. Every request repeats the instructions, and later ones include 600 characters of earlier text, which adds about 900 input tokens per part. At Claude Haiku 4.5's list price ($1 per million input tokens, $5 per million output) that hour costs an estimated 2 to 3 cents for input, up from about 1.5, plus the answers: at most 1 cent per part (2,048 tokens), usually far less. These are estimates at 4 characters per token, not measured bills. Transcription cost doesn't change.
+**For scripts, use `--format json`:** one object with the flags and whether the check was complete, or one object per line with `--realtime`. [docs/output.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md) describes both formats, how exact the times are, and what the reasons cost.
+
+**Long transcripts take more requests.** The transcript is sent in parts of up to 6,000 characters, one request each, split at sentence ends. An hour of speech (about 51,000 characters) is roughly 9 to 14 requests instead of one. Every request repeats the instructions, and later ones include 600 characters of earlier text, which adds about 900 input tokens per part. At Claude Haiku 4.5's list price ($1 per million input tokens, $5 per million output) that hour costs an estimated 2 to 3 cents for input, up from about 1.5, plus the answers: at most 2 cents per part (4,096 tokens), usually far less. These are estimates at 4 characters per token, not measured bills. Transcription cost doesn't change.
 
 ## Configuration
 
@@ -126,6 +132,7 @@ Definitions and examples: [docs/fallacies.md](https://github.com/owencorpening/o
 
 - [Getting started](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/getting-started.md) — install, first run, troubleshooting
 - [Use cases](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/use-cases.md) — YouTube, streams, files, transcripts, batch processing
+- [Output](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md) — text and JSON formats, times and links
 - [Architecture](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/architecture.md) — how the pipeline works
 - [Config reference](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md) — all config options
 - [Fallacies](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/fallacies.md) — what's detected and how

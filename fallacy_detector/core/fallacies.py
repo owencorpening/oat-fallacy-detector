@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -13,9 +13,41 @@ class FallacyResult:
     name: str
     confidence: float
     trigger_phrase: str
+    reason: str = ""  # one sentence; "" if the model gave none
+    start: float | None = None  # seconds into the recording; None if the source has no times
+    link: str | None = None  # opens the video at that time
+    position: int | None = field(default=None, compare=False, repr=False)  # offset in the checked text
 
     def __str__(self) -> str:
+        """The line scripts match. details() has the rest."""
         return f"[{self.name.upper()} {self.confidence:.2f}] \"{self.trigger_phrase}\""
+
+    def details(self) -> list[str]:
+        """The indented lines under the flag in text output."""
+        lines = []
+        if self.start is not None:
+            lines.append(f"  at {clock(self.start)}" + (f"  {self.link}" if self.link else ""))
+        if self.reason:
+            lines.append(f"  why: {self.reason}")
+        return lines
+
+    def as_dict(self) -> dict:
+        """For JSON output. What isn't known is left out."""
+        found = {"fallacy": self.name, "confidence": self.confidence, "quote": self.trigger_phrase}
+        if self.reason:
+            found["reason"] = self.reason
+        if self.start is not None:
+            found["start"] = round(self.start, 3)
+        if self.link:
+            found["link"] = self.link
+        return found
+
+
+def clock(seconds: float) -> str:
+    """75.4 -> "1:15", 3675 -> "1:01:15"."""
+    minutes, secs = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{secs:02}" if hours else f"{minutes}:{secs:02}"
 
 
 FALLACIES: list[FallacyDefinition] = [

@@ -229,7 +229,7 @@ def test_anthropic_batch_and_realtime():
     assert not batch.failed and not batch.warnings
     adapter = anthropic_adapter(ONE)
     assert adapter.classify(SAMPLE, []).name == "Straw Man"
-    assert adapter._client.messages.create.call_args.kwargs["max_tokens"] == 256
+    assert adapter._client.messages.create.call_args.kwargs["max_tokens"] == 512
 
 
 def test_anthropic_stop_reasons():

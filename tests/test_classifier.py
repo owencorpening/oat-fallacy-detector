@@ -2,9 +2,11 @@ import json
 import sys
 import os
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from fallacy_detector.core.classifier import build_prompt, parse_response
+from fallacy_detector.core.classifier import UnreadableReply, build_prompt, parse_response
 from fallacy_detector.core.fallacies import FALLACIES, FallacyResult
 
 
@@ -23,16 +25,19 @@ def test_parse_null_string():
     assert parse_response("null", "any transcript") is None
 
 
-def test_parse_empty_string():
-    assert parse_response("", "any transcript") is None
+@pytest.mark.parametrize("raw", ["", "  ", None, "not json at all", "Sorry, I can't.", '{"fallacy": "Str', "[1]"])
+def test_an_unreadable_reply_is_not_a_clean_one(raw):
+    with pytest.raises(UnreadableReply):
+        parse_response(raw, "any transcript")
+
+
+@pytest.mark.parametrize("raw", ["null.", "```json\nnull\n```", "null\n\nThis is only an opinion.", "[]"])
+def test_ways_of_saying_none(raw):
+    assert parse_response(raw, "any transcript") is None
 
 
 def test_parse_whitespace_null():
     assert parse_response("  null  ", "any transcript") is None
-
-
-def test_parse_invalid_json_returns_none():
-    assert parse_response("not json at all", "any transcript") is None
 
 
 def test_parse_missing_key_returns_none():
