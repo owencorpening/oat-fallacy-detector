@@ -31,8 +31,8 @@ part's cost (under a cent). The Console spend limit and the prepaid credit still
 60 sample-sized checks, or 6 full-length ones.
 
 **Price assumptions:** Claude Haiku 4.5 at $1 per million input tokens and $5 per million output tokens, set in
-`worker/wrangler.toml` (`PRICE_IN_PER_MTOK`, `PRICE_OUT_PER_MTOK`). They weren't checked against Anthropic's pricing
-page (https://www.anthropic.com/pricing) when this was written; check them there and change them if they differ.
+`worker/wrangler.toml` (`PRICE_IN_PER_MTOK`, `PRICE_OUT_PER_MTOK`). They match Anthropic's price
+list (https://platform.claude.com/docs/en/about-claude/pricing, checked 2026-12-24); change them if it changes.
 
 ## Secrets
 
@@ -75,7 +75,21 @@ curl -s https://fallacy-detector.owencorpening.workers.dev/stats \
 ```
 
 It shows today's and this month's estimated spend, how many checks ran, how many were turned away, and whether either
-cap is hit. Without the right token it answers `{"error":"not_found"}`. Check the Anthropic Console's **Usage** page now
+cap is hit. Days are UTC. The counts:
+
+- `today_visitors`: different visitors (IP addresses) who asked for a check. Someone who was refused counts too, so on a
+  day when the cap is hit it still shows how many people came. Pressing Analyze again doesn't add to it.
+- `today_rate_limited`: checks refused by the per-visitor limits. `today_cap_refused`: checks refused by the daily or
+  monthly spending cap. `today_turned_away` is the two together.
+- `history`: one entry per day for the last 7 full days and then today, each with `date`, `runs`, `visitors`,
+  `rate_limited`, `cap_refused` and `turned_away`. A day nobody came shows zeros. Days before this version was
+  deployed are left out, and anything older than 7 days is deleted.
+
+On the day this version is first deployed, checks refused earlier that day are in `turned_away` only, because the old
+version didn't record why.
+
+**What is kept about visitors:** a salted hash of the IP address with that day's counts, wiped by the first request after
+midnight UTC. The history holds only the numbers above. No text or IP address is stored or logged. Without the right token it answers `{"error":"not_found"}`. Check the Anthropic Console's **Usage** page now
 and then too: that's the real bill, and it should sit at or a little under what `/stats` says.
 
 ## Changing or stopping it
@@ -87,7 +101,7 @@ All from `worker/` (`npm ci` once first):
 - **Emergency stop:** delete the key in the Anthropic Console. Nothing can be charged after that.
 - **Another site address:** the Worker answers only pages from `ALLOWED_ORIGINS` (`https://owensappliedthinking.com`).
   If the site is also served from `www.`, add it there (comma-separated) and deploy.
-- **Cheaper model:** Claude Haiku 5.5 was listed (from memory, unchecked) at $0.10/$0.50 per million tokens. To try it,
+- **Cheaper model:** Claude Haiku 5.5 is listed at $0.10/$0.50 per million tokens (checked 2026-12-24). To try it,
   set `MODEL = "claude-haiku-5-5"`, `PRICE_IN_PER_MTOK = "0.1"`, `PRICE_OUT_PER_MTOK = "0.5"` and deploy, then run the
   sample check below and compare the flags before keeping it. Its flags haven't been tested.
 
@@ -98,7 +112,7 @@ cd worker && npm ci && npm test
 ```
 
 Tests with Claude stubbed out (no network, no key, no money): chunking, every reply shape, the caps, in-flight holds,
-per-visitor limits, hashing, failures and `/stats`. They aren't in CI.
+per-visitor limits, hashing, failures, `/stats` and its history, and storage left by the version before. They aren't in CI.
 
 ## Setting it up from scratch
 

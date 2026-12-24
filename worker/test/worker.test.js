@@ -24,8 +24,8 @@ const ANSWER = [
 class MemStorage {
   constructor() { this.m = new Map(); }
   async get(k) { if (Array.isArray(k)) return new Map(k.filter((x) => this.m.has(x)).map((x) => [x, this.m.get(x)])); return this.m.get(k); }
-  async put(k, v) { if (typeof k === "object") for (const [a, b] of Object.entries(k)) this.m.set(a, b); else this.m.set(k, v); }
-  async delete(k) { for (const x of [].concat(k)) this.m.delete(x); }
+  async put(k, v) { if (typeof k === "object" && Object.keys(k).length > 128) throw new RangeError("at most 128 keys"); if (typeof k === "object") for (const [a, b] of Object.entries(k)) this.m.set(a, b); else this.m.set(k, v); }
+  async delete(k) { if ([].concat(k).length > 128) throw new RangeError("at most 128 keys"); for (const x of [].concat(k)) this.m.delete(x); }
   async list({ prefix }) { return new Map([...this.m].filter(([k]) => k.startsWith(prefix))); }
 }
 function makeEnv(vars = {}) {
@@ -251,4 +251,92 @@ test("stats need the token; health needs nothing and calls nobody", async () => 
   assert.equal((await handle(new Request("https://w.example/stats", { headers: { authorization: "Bearer wrong" } }), env)).status, 404);
   const h = await handle(new Request("https://w.example/health"), env);
   assert.deepEqual(await h.json(), { ok: true, model: "claude-haiku-4-5" });
+});
+
+// --- counts for /stats ---
+
+const stats = async (env, iso) =>
+  (await handle(new Request("https://w.example/stats", { headers: { authorization: "Bearer s3cret" } }), env, { now: at(iso) })).json();
+const ask = async (env, iso, ip) => (await handle(post(SAMPLE, { ip }), env, { fetch: fakeClaude().fetch, now: at(iso) })).status;
+
+test("visitors: each counted once a day, refused ones too; refusals split by kind", async () => {
+  const { env } = makeEnv({ VISITOR_RUNS_PER_HOUR: "2", DAILY_CAP_USD: "0.03" });
+  const day = "2026-12-03T17:00:00Z";
+  for (let i = 0; i < 4; i++) await ask(env, day, "203.0.113.1"); // 2 runs, 2 refused by the visitor limit
+  let st = await stats(env, day);
+  assert.deepEqual([st.today_runs, st.today_visitors, st.today_rate_limited, st.today_cap_refused, st.today_turned_away], [2, 1, 2, 0, 2]);
+  const codes = [];
+  for (let i = 2; i < 12; i++) codes.push(await ask(env, day, "203.0.113." + i));
+  const refused = codes.filter((c) => c === 429).length;
+  assert.ok(refused > 1);
+  await ask(env, day, "203.0.113.11"); // refused before, and again: still one visitor
+  st = await stats(env, day);
+  assert.deepEqual([st.today_visitors, st.today_rate_limited, st.today_cap_refused], [11, 2, refused + 1]);
+  assert.equal(st.today_turned_away, st.today_rate_limited + st.today_cap_refused);
+});
+
+test("history: 7 full days plus today, zeros for quiet days, nothing older, no hashes", async () => {
+  const { env, obj } = makeEnv();
+  await ask(env, "2026-12-26T10:00:00Z", "203.0.113.1");
+  await ask(env, "2026-12-26T23:59:59Z", "203.0.113.2");
+  await ask(env, "2026-12-29T10:00:00Z", "203.0.113.1");
+  let h = (await stats(env, "2027-01-02T09:00:00Z")).history; // over a gap, a month and a year
+  assert.deepEqual(h.map((x) => [x.date, x.runs, x.visitors]), [
+    ["2026-12-26", 2, 2], ["2026-12-27", 0, 0], ["2026-12-28", 0, 0], ["2026-12-29", 1, 1],
+    ["2026-12-30", 0, 0], ["2026-12-31", 0, 0], ["2027-01-01", 0, 0], ["2027-01-02", 0, 0]]);
+  assert.deepEqual(Object.keys(h[0]), ["date", "runs", "visitors", "rate_limited", "cap_refused", "turned_away"]);
+  assert.equal([...obj.storage.m.keys()].filter((k) => k.startsWith("v:")).length, 0);
+  h = (await stats(env, "2027-01-03T09:00:00Z")).history;
+  assert.equal(h.length, 8);
+  assert.equal(h[0].date, "2026-12-27");
+  assert.ok(!JSON.stringify([...obj.storage.m]).includes('"date":"2026-12-26"'), "older days are deleted, not just hidden");
+  h = (await stats(env, "2027-03-01T09:00:00Z")).history; // a long gap
+  assert.equal(h.length, 8);
+  assert.ok(h.every((x) => x.runs === 0));
+  assert.deepEqual(obj.storage.m.get("history"), []);
+});
+
+test("storage written by the version before this one: today's visitors are counted, old totals kept", async () => {
+  const old = () => ({
+    day: "2026-12-24", month: "2026-12", daySpent: 7000, dayRuns: 3, dayRefused: 4, monthSpent: 90000, monthRuns: 30,
+    "v:aaa:d": 2, "v:aaa:h09": 1, "v:aaa:h10": 1, "v:bbb:d": 1, "v:bbb:h10": 1,
+  });
+  const a = makeEnv();
+  await a.obj.storage.put(old());
+  let st = await stats(a.env, "2026-12-24T11:00:00Z");
+  assert.deepEqual([st.today_runs, st.today_visitors, st.today_turned_away, st.today_rate_limited, st.month_runs], [3, 2, 4, 0, 30]);
+  assert.deepEqual(st.history.map((h) => h.date), ["2026-12-24"], "days before counting began are left out");
+  await ask(a.env, "2026-12-24T11:00:00Z", "203.0.113.1");
+  assert.equal((await stats(a.env, "2026-12-24T11:00:00Z")).today_visitors, 3);
+
+  const b = makeEnv(); // first request comes after a gap
+  await b.obj.storage.put(old());
+  st = await stats(b.env, "2026-12-26T11:00:00Z");
+  assert.deepEqual(st.history.map((h) => [h.date, h.runs, h.visitors, h.turned_away]), [["2026-12-24", 3, 2, 4], ["2026-12-25", 0, 0, 0], ["2026-12-26", 0, 0, 0]]);
+  assert.equal(st.month_runs, 30);
+});
+
+test("a busy day: more visitor keys than one delete call takes are still wiped at midnight", async () => {
+  const { env, obj } = makeEnv({ DAILY_CAP_USD: "100", MONTHLY_CAP_USD: "100" });
+  for (let i = 0; i < 200; i++) await ask(env, "2026-12-03T17:00:00Z", "ip" + i);
+  assert.equal(await ask(env, "2026-12-04T00:00:01Z", "ip0"), 200);
+  assert.equal([...obj.storage.m.keys()].filter((k) => k.startsWith("v:")).length, 2);
+  assert.equal((await stats(env, "2026-12-04T00:01:00Z")).history[0].visitors, 200);
+});
+
+test("requests out of order at midnight don't lose the day's counts", async () => {
+  const { env } = makeEnv();
+  await ask(env, "2026-12-03T23:59:58Z", "203.0.113.1");
+  await ask(env, "2026-12-04T00:00:00Z", "203.0.113.2");
+  await ask(env, "2026-12-03T23:59:59Z", "203.0.113.3");
+  await ask(env, "2026-12-04T00:00:01Z", "203.0.113.4");
+  assert.equal((await stats(env, "2026-12-05T00:00:01Z")).history.reduce((a, h) => a + h.runs, 0), 4);
+});
+
+test("counting visitors doesn't list the keys on every request", async () => {
+  const { env, obj } = makeEnv();
+  await ask(env, "2026-12-03T17:00:00Z", "203.0.113.1");
+  obj.storage.list = () => assert.fail("listed the keys");
+  assert.equal(await ask(env, "2026-12-03T17:00:01Z", "203.0.113.2"), 200);
+  assert.equal((await stats(env, "2026-12-03T17:00:02Z")).today_visitors, 2);
 });
