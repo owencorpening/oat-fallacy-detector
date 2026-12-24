@@ -65,18 +65,43 @@ test("chunking: contiguous parts, none over 6,000 characters", () => {
   assert.ok(cs.length >= 5 && cs.length <= 9);
 });
 
-test("parsing: clean, fenced, wrapped, cut off, empty and junk replies", () => {
-  const one = JSON.stringify(ANSWER[0]);
-  assert.equal(parseReply(`[${one}]`).items.length, 1);
-  assert.equal(parseReply("Here:\n```json\n[" + one + "," + one + "]\n```").items.length, 2);
-  assert.equal(parseReply(`{"fallacies":[${one}]}`).items.length, 1);
-  const cut = parseReply(`[${one},${one},{"fallacy":"Ad Hom`);
-  assert.deepEqual([cut.items.length, cut.partial], [2, true]);
-  assert.equal(parseReply('[{"fallacy":"Red Herring","quote":"a {b} c","why":"} here"},{"fall').items.length, 1);
-  assert.equal(parseReply("[]").items.length, 0);
-  assert.equal(parseReply("No fallacies: []").items.length, 0);
-  assert.throws(() => parseReply("No fallacies here."), { code: "invalid_json" });
-});
+// The same reply shapes as tests/test_batch.py, so the Worker and the CLI can't drift apart.
+const ONE = JSON.stringify(ANSWER[0]);
+const READABLE = [
+  ["a clean array", `[${ONE}]`, 1, false],
+  ["code fences", "```json\n[" + ONE + "," + ONE + "]\n```", 2, false],
+  ["text around a fenced array", "Here you go:\n```\n[" + ONE + "]\n```\nHope that helps.", 1, false],
+  ["an object holding the array", `{"fallacies": [${ONE}]}`, 1, false],
+  ["one bare entry", ONE, 1, false],
+  ["one bare entry with an empty list in it", '{"fallacy": "Red Herring", "tags": []}', 1, false],
+  ["cut off after two entries", `[${ONE},${ONE},{"fallacy":"Ad Hom`, 2, true],
+  ["fenced and cut off", "```json\n[" + ONE + ',{"fal', 1, true],
+  ["cut off, with braces inside a quote", '[{"fallacy":"Red Herring","quote":"a {b} \\"c","why":"} here"},{"fall', 1, true],
+  ["an unusable entry beside a good one", `["x", null, ${ONE}]`, 1, false],
+  ["an empty array", "[]", 0, false],
+  ["a fenced empty array", "```json\n[]\n```", 0, false],
+  ["text around an empty array", "No fallacies: []", 0, false],
+];
+for (const [name, raw, count, partial] of READABLE) {
+  test(`reply shape, readable: ${name}`, () => {
+    const got = parseReply(raw);
+    assert.deepEqual([got.items.length, got.partial], [count, partial]);
+  });
+}
+
+const UNREADABLE = [
+  "", "  \n", null, undefined, "null", "```", "No fallacies here.", "Sorry, I can't.", "[", "[1, 2", '[{"fallacy": "Stra',
+  "See note [1].", '["Straw Man"]', '[{"name": "Straw Man"}]', "[null]", "[{}]", '{"error": "overloaded"}',
+];
+for (const raw of UNREADABLE) {
+  test(`reply shape, unreadable: ${JSON.stringify(raw)}`, async () => {
+    assert.throws(() => parseReply(raw), { code: "invalid_json" });
+    const { env } = makeEnv();
+    const r = await handle(post(SAMPLE), env, { fetch: fakeClaude({ raw: raw ?? "" }).fetch, now: at("2026-12-03T17:00:00Z") });
+    assert.equal(r.status, 502, "never a clean result");
+    assert.deepEqual(await r.json(), { error: "unavailable", reason: "unreadable_answer" });
+  });
+}
 
 test("analyze: finds the planted flags, sends Haiku the demo prompt, key in header only", async () => {
   const { env } = makeEnv();

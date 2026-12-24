@@ -56,33 +56,48 @@ If no fallacies are found, respond with exactly: []`;
 }
 
 // Read Claude's reply. Accepts a clean array, an array wrapped in prose or code fences, an object holding an array,
-// and a reply cut off partway (keeps every entry that closed). Throws {code:"invalid_json"} when nothing usable is there.
-export function parseReply(t) {
-  t = String(t ?? "").replace(/```(?:json)?/gi, "").trim();
-  const pick = (v) => (Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v).find(Array.isArray) || (v.fallacy ? [v] : null) : null);
-  const tryParse = (x) => { try { return pick(JSON.parse(x)); } catch { return null; } };
-  let got = tryParse(t);
-  if (got) return { items: got, partial: false };
-  const a = t.indexOf("["), b = t.lastIndexOf("]");
-  if (a >= 0 && b > a && (got = tryParse(t.slice(a, b + 1)))) return { items: got, partial: false };
+// and a reply cut off partway (keeps every entry that closed). Throws {code:"invalid_json"} for anything else:
+// only a real empty array means "no fallacies". Same rules as parse_batch_reply in fallacy_detector/core/classifier.py.
+export function parseReply(raw) {
+  const t = String(raw ?? "").replace(/```(?:json)?/gi, "").trim();
+  let got = entries(t);
+  if (!got) {
+    const a = t.indexOf("["), b = t.lastIndexOf("]");
+    if (a >= 0 && b > a) got = entries(t.slice(a, b + 1));
+    if (!got || !got.length) {
+      const items = completeObjects(t);
+      if (items.length) return { items, partial: true };
+    }
+  }
+  if (!got) throw { code: "invalid_json" };
+  const usable = got.filter((e) => e && typeof e === "object" && e.fallacy);
+  if (got.length && !usable.length) throw { code: "invalid_json" };
+  return { items: usable, partial: false };
+}
+
+// The list of entries in a JSON text, or null if it isn't JSON or holds no list.
+function entries(text) {
+  let v;
+  try { v = JSON.parse(text); } catch { return null; }
+  if (Array.isArray(v)) return v;
+  if (!v || typeof v !== "object") return null;
+  return v.fallacy ? [v] : Object.values(v).find(Array.isArray) || null;
+}
+
+// Every top-level {...} in text that closed and names a fallacy.
+function completeObjects(t) {
   const items = [];
-  let depth = 0, start = -1, inStr = false, esc = false;
+  let depth = 0, start = 0, inStr = false, esc = false;
   for (let i = 0; i < t.length; i++) {
     const ch = t[i];
     if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
     if (ch === '"') inStr = true;
     else if (ch === "{") { if (depth === 0) start = i; depth++; }
-    else if (ch === "}" && depth > 0) {
-      depth--;
-      if (depth === 0 && start >= 0) {
-        try { const o = JSON.parse(t.slice(start, i + 1)); if (o && o.fallacy) items.push(o); } catch {}
-        start = -1;
-      }
+    else if (ch === "}" && depth > 0 && --depth === 0) {
+      try { const o = JSON.parse(t.slice(start, i + 1)); if (o.fallacy) items.push(o); } catch {}
     }
   }
-  if (items.length) return { items, partial: true };
-  if (a >= 0 && !t.slice(a).includes("{")) return { items: [], partial: false };
-  throw { code: "invalid_json" };
+  return items;
 }
 
 // Find the quote between a and b: exact (any case) first, then tolerant of punctuation and spacing.
