@@ -19,6 +19,8 @@ This project uses a local venv at `.venv/`. Always use it — never the system P
 
 If `.venv/` does not exist yet: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
 
+**Releases:** `bin/release <version>`; see Releasing in the README. Add a line under "Unreleased" in CHANGELOG.md for any change users will notice. Never push a `v*` tag: it publishes to PyPI at once, and it is Owen's to push.
+
 **VS Code:** select the venv interpreter to silence "package not found" warnings — `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv/bin/python`.
 
 ## Architecture
