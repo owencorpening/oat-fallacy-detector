@@ -9,6 +9,7 @@ import pytest
 
 from fallacy_detector import cli
 from fallacy_detector.adapters.llm.base import LLMAdapter, NoAnswer, Reply
+from fallacy_detector.adapters.stt.base import STTAdapter
 from fallacy_detector.core.classifier import parse_response
 from fallacy_detector.core.fallacies import clock
 from fallacy_detector.core.transcript import Cue, Transcript, parse_transcript
@@ -57,6 +58,16 @@ class Audio(AudioSource):
             raise self.then
 
 
+class PerChunkSTT(STTAdapter):
+    """Answers with the text whose number the chunk is filled with."""
+
+    def __init__(self, texts):
+        self._texts = texts
+
+    def transcribe(self, chunk):
+        return self._texts[int(chunk[0])]
+
+
 @pytest.fixture
 def run(monkeypatch, tmp_path, capsys):
     """Run the real command; returns (exit status, stdout, stderr)."""
@@ -66,7 +77,7 @@ def run(monkeypatch, tmp_path, capsys):
         monkeypatch.setattr(cli, "build_llm", lambda *a: llm)
         if audio:
             monkeypatch.setattr(cli, "build_source", lambda *a: audio)
-            monkeypatch.setattr(cli, "build_stt", lambda *a: MagicMock(transcribe=lambda chunk: audio.texts[int(chunk[0])]))
+            monkeypatch.setattr(cli, "build_stt", lambda *a: PerChunkSTT(audio.texts))
             args = ("--source", "file", "--file", "a.wav", *args)
         else:
             (tmp_path / name).write_text(text, encoding="utf-8")

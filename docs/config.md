@@ -107,15 +107,54 @@ pipeline:
 
 | Key | Default | Description |
 | --- | ------- | ----------- |
-| `chunk_seconds` | `15` | Length of each audio chunk fed to STT (5 if left out of your own file) |
+| `chunk_seconds` | `15` | With `--realtime`, the length of each audio chunk fed to STT (5 if left out of your own file). Without it, see [How audio is sent](#how-audio-is-sent) |
 | `context_window` | `3` | Number of previous transcripts included in the LLM prompt |
 | `sample_rate` | `16000` | Audio sample rate in Hz. Whisper expects 16000. |
 
 **Tuning tips:**
 
+These matter with `--realtime`:
+
 - Shorter `chunk_seconds` gives lower latency but may cut sentences mid-thought, reducing accuracy.
 - Longer `chunk_seconds` gives the LLM more context per call but increases end-to-end delay.
 - `context_window: 0` disables context; each chunk is classified in isolation.
+
+### How audio is sent
+
+Without `--realtime`, `chunk_seconds` no longer decides what Whisper gets. Cuts
+in the middle of speech drop or invent words, so there are fewer of them:
+
+| Source | Pieces |
+| ------ | ------ |
+| Audio file, YouTube audio | up to 10 minutes; a shorter recording goes out whole |
+| Microphone, phone, HTTP stream, live YouTube video | up to 1 minute, so little is left to do when you press Ctrl+C |
+
+Each piece ends at the quietest moment of its second half. Only audio with no
+pause at all can be cut inside a word. Nothing is dropped or sent twice.
+
+**Ctrl+C** stops transcribing and checks what there is. A live source first
+finishes the audio it already sent; press Ctrl+C again to skip that. The
+microphone's last few seconds, less than `chunk_seconds`, are still lost.
+
+**Groq** takes uploads of up to 25 MB and bills at least 10 seconds a request
+([its docs](https://console.groq.com/docs/speech-to-text), read 2026-12-24). A
+10-minute piece is 19 MB. With a higher `sample_rate` the pieces get shorter to
+stay under the limit.
+
+| An hour of audio on Groq | 15 s pieces (before) | Now |
+| --- | --- | --- |
+| Requests | 240 | about 8, at most 12 (60 to 120 for a live source) |
+| Cost with `whisper-large-v3-turbo`, $0.04 an hour | $0.04 | $0.04 |
+
+The [rate limits](https://console.groq.com/docs/rate-limits) listed that day
+were 100 requests and 2 hours of audio a day, and 30 minutes of audio an hour.
+Before, 25 minutes of audio used up the requests; now the audio limits come
+first. Your own limits are in your Groq account.
+
+**Local Whisper** with `tiny` used at most 811 MB of memory on a 2-hour file,
+and took 5 min 26 s on a Ryzen 7 5700U. Memory doesn't grow with the length of
+the recording. Bigger models need more:
+[measurements](evaluations/local-whisper.md#cost).
 
 ## Environment variables
 

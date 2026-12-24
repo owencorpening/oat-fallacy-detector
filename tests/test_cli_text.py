@@ -3,6 +3,7 @@ import io
 import sys
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 import yt_dlp
 
@@ -33,7 +34,7 @@ def llm(monkeypatch, straw_man_result):
 def audio(monkeypatch):
     """Replaces the audio path, and records whether it was used."""
     source = MagicMock()
-    source.chunks.return_value = [None]
+    source.chunks.return_value = [np.zeros(16, np.float32)]
     build = MagicMock(return_value=source)
     monkeypatch.setattr(cli, "build_source", build)
     monkeypatch.setattr(cli, "build_stt", lambda *a: FixedSTT("from the audio"))

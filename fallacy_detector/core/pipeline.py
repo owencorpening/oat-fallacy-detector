@@ -9,8 +9,12 @@ from fallacy_detector.adapters.llm.base import LLMAdapter, NoAnswer, PartProblem
 from fallacy_detector.adapters.stt.base import STTAdapter
 from fallacy_detector.core.classifier import UnreadableReply
 from fallacy_detector.core.fallacies import FallacyResult
+from fallacy_detector.core.pieces import Pieces
 from fallacy_detector.core.transcript import Cue, Transcript
 from fallacy_detector.transport.base import AudioSource
+
+# Batch mode on a live source: short enough that little is left to transcribe when it is stopped.
+LIVE_PIECE_SECONDS = 60.0
 
 
 def _err(msg: str) -> None:
@@ -26,6 +30,11 @@ def _dot_progress(label: str, stop: threading.Event) -> None:
 
 def _describe(problem: PartProblem, parts: int) -> str:
     return f'part {problem.part} of {parts} (starts "{problem.opening}"): {problem.message}'
+
+
+def _clock(seconds: float) -> str:
+    minutes, seconds = divmod(int(seconds), 60)
+    return f"{minutes // 60}:{minutes % 60:02}:{seconds:02}" if minutes >= 60 else f"{minutes}:{seconds:02}"
 
 
 class Pipeline:
@@ -157,15 +166,13 @@ class Pipeline:
         """Transcribe everything, then classify it. False if any of the transcript could not be checked."""
         cues: list[Cue] = []
         warnings: list[str] = []
+        errors: list[str] = []
         stop = threading.Event()
         t = threading.Thread(target=_dot_progress, args=("Transcribing", stop), daemon=True)
         t.start()
         try:
-            for start, transcript in self._heard():
-                if transcript:
-                    cues.append(Cue(start, transcript))
-        except KeyboardInterrupt:  # the usual way to stop recording
-            warnings.append("stopped early: only what was heard until then was checked")
+            if self._transcribe(cues, errors):
+                warnings.append("stopped early: only what was heard until then was checked")
         except Exception as e:
             self._report([], warnings, [f"transcription failed: {e}"])
             raise
@@ -173,13 +180,71 @@ class Pipeline:
             stop.set()
             t.join()
 
+        for message in errors:
+            _err(f"Error: {message}")
+        if not cues and errors:
+            self._report([], warnings, errors)
+            return False
         if not cues:
             _err("No speech detected.")
             self._report([], [*warnings, "no speech detected"], [])
             return True
 
         text = " ".join(cue.text for cue in cues)
-        return self.run_text(Transcript(text, cues, getattr(self._source, "video_url", None)), warnings)
+        return self.run_text(Transcript(text, cues, getattr(self._source, "video_url", None)), warnings, errors)
+
+    def _transcribe(self, cues: list[Cue], errors: list[str]) -> bool:
+        """Fill cues from the whole source, in long pieces cut at pauses. True if the user stopped it.
+
+        A piece that fails is added to errors and the rest goes on, but the first
+        one raises: a wrong key or a missing model fails every time.
+        """
+        live = getattr(self._source, "live", False) is True
+        timed = getattr(self._source, "timed", False) is True
+        seconds = self._stt.piece_seconds
+        if live and seconds:
+            seconds = min(seconds, LIVE_PIECE_SECONDS)
+        pieces = Pieces(seconds, self._sample_rate)
+        worked = False
+        unfinished = None  # the piece being transcribed, and how many cues came before it
+
+        def transcribe(first: int, audio) -> None:
+            nonlocal worked, unfinished
+            unfinished = first, audio, len(cues)
+            begins = first / self._sample_rate
+            try:
+                for offset, text in self._stt.segments(audio):
+                    if text:
+                        cues.append(Cue(begins + offset if timed else None, text))
+                worked = True
+            except Exception as e:
+                if not worked:
+                    raise
+                ends = begins + len(audio) / self._sample_rate
+                errors.append(f"not transcribed: {_clock(begins)} to {_clock(ends)} of the audio: {e or type(e).__name__}")
+            unfinished = None
+
+        try:
+            for chunk in self._source.chunks():
+                for piece in pieces.add(chunk):
+                    transcribe(*piece)
+            if rest := pieces.rest():
+                transcribe(*rest)
+            return False
+        except KeyboardInterrupt:  # the usual way to stop recording
+            if not live:  # keep what is done
+                return True
+        # A live source can't be heard again, so finish what it already gave.
+        try:
+            if unfinished:
+                first, audio, before = unfinished
+                del cues[before:]
+                transcribe(first, audio)
+            if rest := pieces.rest():
+                transcribe(*rest)
+        except KeyboardInterrupt:  # stopped again: go on with what there is
+            pass
+        return True
 
     def _report(self, results: list[FallacyResult], warnings: list[str], errors: list[str]) -> None:
         if self._json_out:
@@ -189,9 +254,15 @@ class Pipeline:
         for result in results:
             print("\n".join([str(result), *result.details()]), flush=True)
 
-    def run_text(self, transcript: Transcript, warnings: list[str] | None = None) -> bool:
-        """Classify a finished transcript; needs no source or STT. False if any of it could not be checked."""
+    def run_text(
+        self, transcript: Transcript, warnings: list[str] | None = None, errors: list[str] | None = None
+    ) -> bool:
+        """Classify a finished transcript; needs no source or STT. False if any of it could not be checked.
+
+        errors are the parts of the recording that never became text.
+        """
         warnings = list(warnings or [])
+        errors = list(errors or [])
         stop2 = threading.Event()
         t2 = threading.Thread(target=_dot_progress, args=("Analyzing", stop2), daemon=True)
         t2.start()
@@ -201,7 +272,7 @@ class Pipeline:
             stop2.set()
             t2.join()
             message = "stopped before the check finished" if isinstance(e, KeyboardInterrupt) else str(e)
-            self._report([], warnings, [message or type(e).__name__])
+            self._report([], warnings, [*errors, message or type(e).__name__])
             if not isinstance(e, Exception):
                 raise
             _err(f"Error: {e}")
@@ -221,7 +292,7 @@ class Pipeline:
                 results.append(result)
         warned = [_describe(problem, batch.parts) for problem in batch.warnings]
         failed = [f"not checked: {_describe(problem, batch.parts)}" for problem in batch.failed]
-        self._report(results, warnings + warned, failed)
+        self._report(results, warnings + warned, errors + failed)
 
         for message in warned:
             _err(f"Warning: {message}")
@@ -229,6 +300,8 @@ class Pipeline:
             _err(f"Error: {message}")
         if failed:
             _err(f"Incomplete: {len(failed)} of {batch.parts} part(s) could not be checked.")
+        elif errors:
+            _err("Incomplete: some of the recording could not be transcribed, so it wasn't checked.")
         elif not results and not warned:
             _err("No fallacies found.")
-        return not failed
+        return not failed and not errors

@@ -71,7 +71,7 @@ and exits 1 if any part of the transcript could not be checked: never show a fai
 
 ### Add a new STT provider
 1. Create `fallacy_detector/adapters/stt/myprovider.py` subclassing `STTAdapter`
-2. Implement `transcribe(audio_chunk: np.ndarray) → str`
+2. Implement `transcribe(audio_chunk: np.ndarray) → str`. If it can give times, also `segments(audio)` and `piece_seconds`, for long pieces in batch mode (docs/extending.md)
 3. Add the provider name to `build_stt()` in `fallacy_detector/cli.py`
 4. Add an `stt.myprovider` section to `config.yaml` and `default_config.yaml`; `stt.default` picks the one in use
 
@@ -93,7 +93,7 @@ llm:
     api_key: ${ANTHROPIC_API_KEY}
 
 pipeline:
-  chunk_seconds: 15         # audio window per inference call
+  chunk_seconds: 15         # audio window per inference call, with --realtime
   context_window: 3         # previous chunks fed to LLM for continuity
   sample_rate: 16000
 ```

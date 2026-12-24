@@ -6,6 +6,8 @@ import numpy as np
 class AudioSource(ABC):
     # True if the first chunk is the start of a recording, so positions in the audio are times in it.
     timed = False
+    # True if the audio is happening now, so what was heard can't be read again.
+    live = False
     video_url: str | None = None  # a YouTube watch address, for links to a moment
 
     @abstractmethod

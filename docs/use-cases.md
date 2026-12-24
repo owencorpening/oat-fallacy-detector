@@ -116,10 +116,10 @@ stt:
     model_size: small   # or medium for heavily accented/noisy speech
 ```
 
-Increase `chunk_seconds` if speech is slow or has long pauses between thoughts:
+With `--realtime`, increase `chunk_seconds` if speech is slow or has long pauses between thoughts:
 
 ```yaml
 pipeline:
-  chunk_seconds: 10
+  chunk_seconds: 20
   context_window: 5
 ```

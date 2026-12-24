@@ -62,6 +62,8 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 class PhoneClientAudioSource(AudioSource):
+    live = True
+
     def __init__(
         self,
         host: str = "0.0.0.0",

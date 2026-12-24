@@ -58,11 +58,11 @@ chunks are checked side by side.
 | Source | `start` is |
 | ------ | ---------- |
 | `.srt`, `.vtt`, YouTube captions | the start of the caption the quote begins in |
-| Audio file, YouTube audio | the start of the audio chunk the quote begins in, so up to `chunk_seconds` early (15 seconds by default) |
+| Audio file, YouTube audio | the start of the phrase the quote begins in, as Whisper timed it, usually a few seconds long. With `--realtime`, the start of the audio chunk, so up to `chunk_seconds` early (15 seconds by default) |
 | Plain text | left out |
 | Microphone, phone, HTTP stream, live YouTube video | left out: there is no recording to look it up in |
 
-A quote that runs over two captions or chunks gets the earlier time. If the same
+A quote that runs over two captions, phrases or chunks gets the earlier time. If the same
 words occur more than once, the model is asked to quote enough to tell them
 apart and to list flags in order. If it still quotes only the repeated words,
 the time is that of the first place after the flag before it, which can be the

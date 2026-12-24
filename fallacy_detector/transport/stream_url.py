@@ -11,6 +11,8 @@ from fallacy_detector.transport.base import AudioSource
 
 
 class StreamURLAudioSource(AudioSource):
+    live = True  # it may be, and there is no way to tell
+
     def __init__(self, url: str, chunk_seconds: float = 5.0, sample_rate: int = 16000):
         self._url = url
         self._chunk_size = int(chunk_seconds * sample_rate)
@@ -20,6 +22,7 @@ class StreamURLAudioSource(AudioSource):
         options = {
             "rtsp_transport": "tcp",   # more reliable than UDP for RTSP
             "stimeout": "5000000",     # 5s connection timeout (microseconds)
+            "reconnect": "1",          # HTTP: a file's server may hang up while a long piece is transcribed
         }
         container = av.open(self._url, options=options)
         resampler = av.AudioResampler(format="fltp", layout="mono", rate=self._sample_rate)

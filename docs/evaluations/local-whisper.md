@@ -32,7 +32,7 @@ Nothing here limits commercial use.
 Free, no account or key. Models download once: `tiny` is 75 MB, `small` 464 MB
 and `large-v3-turbo` 1.6 GB.
 
-I transcribed a 4 min 21 s [presidential address](https://obamawhitehouse.archives.gov/the-press-office/2016/12/17/weekly-address-ensuring-fair-and-competitive-marketplace)
+I transcribed a 3 min 39 s [presidential address](https://obamawhitehouse.archives.gov/the-press-office/2016/12/17/weekly-address-ensuring-fair-and-competitive-marketplace)
 from 2016 and compared it with the official text (583 words), on a Ryzen 7
 5700U processor. "15 s pieces" is what this tool does today.
 
@@ -49,6 +49,24 @@ from 2016 and compared it with the official text (583 words), on a Ryzen 7
 
 Seven of the errors appear in every run. They look like places where the
 speaker left the written text, so 7 is about the best score possible.
+
+**Update, 2026-12-24:** the tool now sends files whole, or in pieces of up to
+10 minutes cut at a pause ([#34](https://github.com/owencorpening/oat-fallacy-detector/issues/34)).
+The table and the text below describe how it was before. Measured again with
+the new code, on the same speech and computer:
+
+| Model | Download | Before: 15 s pieces | Now: whole file | Peak memory now |
+|---|---|---|---|---|
+| `tiny` (default) | 75 MB | 22 errors, 17 s | 15 errors, 11 s | 407 MB |
+| `base` | 142 MB | 18 errors, 37 s | 12 errors, 24 s | 462 MB |
+| `small` | 464 MB | 18 errors, 88 s | 9 errors, 58 s | 826 MB |
+
+One run each; times leave out loading the model (about a second or less). In
+pieces of up to a minute, as for a live source, `tiny` also made 15 errors.
+(This page first gave the speech's length as 4 min 21 s, which is what the MP3
+file's header says. The audio in it lasts 3 min 39 s.)
+
+The default model is still `tiny`; whether to change it is open in #34.
 
 ## Fit for this repo
 
