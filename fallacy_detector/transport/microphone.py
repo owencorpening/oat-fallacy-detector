@@ -1,6 +1,7 @@
 # Requires audio hardware + sounddevice + PortAudio.
 import collections
 import queue
+import sys
 from collections.abc import Iterator
 import numpy as np
 import sounddevice as sd
@@ -28,7 +29,7 @@ class MicrophoneAudioSource(AudioSource):
             callback=self._callback,
             blocksize=1024,
         ):
-            print(f"Listening via microphone... (press Ctrl+C to stop)")
+            print("Listening via microphone... (press Ctrl+C to stop)", file=sys.stderr)
             while True:
                 block = self._queue.get()
                 buf.append(block)

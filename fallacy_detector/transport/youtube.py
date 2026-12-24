@@ -7,15 +7,21 @@ from fallacy_detector.core.transcript import Transcript, TranscriptError, decode
 from fallacy_detector.transport.stream_url import StreamURLAudioSource
 
 
-def _resolve_audio_url(url: str) -> str:
+def _audio_info(url: str) -> dict:
     opts = {
         "format": "bestaudio/best",
         "quiet": True,
         "no_warnings": True,
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=False)
-        return info["url"]
+        return ydl.extract_info(url, download=False)
+
+
+def watch_url(info: dict) -> str | None:
+    """The video's address, whichever form the user gave. None for other sites yt-dlp can read."""
+    if info.get("extractor_key") != "Youtube" or not info.get("id"):
+        return None
+    return f"https://www.youtube.com/watch?v={info['id']}"
 
 
 def fetch_captions(url: str, log: Callable[[str], None]) -> tuple[str, Transcript] | None:
@@ -34,7 +40,9 @@ def fetch_captions(url: str, log: Callable[[str], None]) -> tuple[str, Transcrip
             if track is None:
                 continue
             try:
-                return kind, parse_transcript(_download(ydl, track["url"]), captions=True)
+                transcript = parse_transcript(_download(ydl, track["url"]), captions=True)
+                transcript.video_url = watch_url(info)
+                return kind, transcript
             except (OSError, yt_dlp.utils.YoutubeDLError, TranscriptError) as e:
                 log(f"Couldn't use the {kind} captions: {e}")
     return None
@@ -72,5 +80,7 @@ def _download(ydl, url: str) -> bytes:
 
 class YouTubeAudioSource(StreamURLAudioSource):
     def __init__(self, url: str, chunk_seconds: float = 5.0, sample_rate: int = 16000):
-        stream_url = _resolve_audio_url(url)
-        super().__init__(stream_url, chunk_seconds=chunk_seconds, sample_rate=sample_rate)
+        info = _audio_info(url)
+        super().__init__(info["url"], chunk_seconds=chunk_seconds, sample_rate=sample_rate)
+        self.timed = not info.get("is_live")  # a live stream starts at "now", not at 0:00
+        self.video_url = watch_url(info)

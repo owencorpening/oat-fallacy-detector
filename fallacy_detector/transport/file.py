@@ -6,6 +6,8 @@ from fallacy_detector.transport.base import AudioSource
 
 
 class FileAudioSource(AudioSource):
+    timed = True
+
     def __init__(self, path: str, chunk_seconds: float = 5.0, sample_rate: int = 16000):
         self._path = path
         self._chunk_size = int(chunk_seconds * sample_rate)

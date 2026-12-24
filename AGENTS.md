@@ -53,7 +53,7 @@ fallacy-detector                        # ./config.yaml if present, else the pac
 fallacy-detector --config myconfig.yaml
 ```
 
-Output: one line per detected fallacy on stdout. Batch mode (the default) says `No fallacies found.` on stderr if clean,
+Output on stdout: one `[NAME 0.87] "quote"` line per flag, then indented lines for its time, link and reason. `--format json` writes JSON instead; docs/output.md describes both, and scripts rely on them. Batch mode (the default) says `No fallacies found.` on stderr if clean,
 and exits 1 if any part of the transcript could not be checked: never show a failed check as a clean result.
 ```
 [STRAW MAN 0.87] "so you're saying we should just ban everything"

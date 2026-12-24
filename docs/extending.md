@@ -96,6 +96,8 @@ from fallacy_detector.transport.base import AudioSource
 
 
 class MyAudioSource(AudioSource):
+    timed = False  # True if it plays a recording from its start, so flags can show a time
+
     def __init__(self, chunk_seconds: int = 5, sample_rate: int = 16000):
         self._chunk_seconds = chunk_seconds
         self._sample_rate = sample_rate

@@ -1,5 +1,6 @@
 """The fallacy-detector command."""
 import argparse
+import contextlib
 import os
 import sys
 from importlib import resources
@@ -97,8 +98,8 @@ def _usage_error(message: str) -> None:
     sys.exit(1)
 
 
-def read_transcript(path: str | None) -> str:
-    """The text of a transcript file, or of stdin for "-". Exits 1 if there is nothing to check."""
+def read_transcript(path: str | None):
+    """The Transcript in a file, or of stdin for "-". Exits 1 if there is nothing to check."""
     from fallacy_detector.core.transcript import TranscriptError, parse_transcript
 
     if not path:
@@ -110,15 +111,15 @@ def read_transcript(path: str | None) -> str:
         else:
             with open(path, "rb") as f:
                 data = f.read()
-        return parse_transcript(data, captions=path.lower().endswith((".srt", ".vtt"))).text
+        return parse_transcript(data, captions=path.lower().endswith((".srt", ".vtt")))
     except OSError as e:
         _usage_error(f"can't read {name}: {e.strerror or e}")
     except TranscriptError as e:
         _usage_error(f"can't use {name}: {e}")
 
 
-def read_youtube_captions(url: str | None) -> str | None:
-    """The video's caption text, or None to transcribe its audio instead. Says which on stderr."""
+def read_youtube_captions(url: str | None):
+    """The Transcript in the video's captions, or None to transcribe its audio instead. Says which on stderr."""
     if not url:
         _usage_error("--url required with --source youtube")
     from fallacy_detector.transport.youtube import fetch_captions
@@ -129,7 +130,7 @@ def read_youtube_captions(url: str | None) -> str | None:
         return None
     kind, transcript = found
     print(f"Using the video's {kind} captions (--audio transcribes the audio instead).", file=sys.stderr)
-    return transcript.text
+    return transcript
 
 
 def build_source(args, pipeline_cfg: dict):
@@ -187,10 +188,20 @@ def main() -> None:
     parser.add_argument("--realtime", action="store_true", help="Classify each chunk as it arrives instead of waiting for the full transcript")
     parser.add_argument("--llm", help="LLM profile to use, e.g. ollama or anthropic (overrides config default)")
     parser.add_argument("--stt", help="STT profile to use, e.g. whisper-local or groq (overrides config default)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="json writes one JSON object to stdout, or one per line with --realtime")
     args = parser.parse_args()
     if args.realtime and args.source == "text":
         _usage_error("--realtime needs an audio source, not --source text")
 
+    if args.format == "json":
+        out = sys.stdout
+        with contextlib.redirect_stdout(sys.stderr):  # whatever else prints, stdout stays valid JSON
+            _run(args, out)
+    else:
+        _run(args)
+
+
+def _run(args, json_out=None) -> None:
     config = load_config(args.config)
     pipeline_cfg = config.get("pipeline", {})
     sample_rate = pipeline_cfg.get("sample_rate", 16000)
@@ -223,6 +234,8 @@ def main() -> None:
         stt=stt,
         llm=llm,
         context_window=pipeline_cfg.get("context_window", 3),
+        sample_rate=sample_rate,
+        json_out=json_out,
     )
 
     try:
@@ -235,7 +248,8 @@ def main() -> None:
         elif not pipeline.run_batch():
             sys.exit(1)
     except KeyboardInterrupt:
-        print("\nStopped.")
+        print("\nStopped before the check finished.", file=sys.stderr)
+        sys.exit(130)
     except Exception as e:
         print(f"\nFatal error: {type(e).__name__}: {e}", file=sys.stderr)
         raise
