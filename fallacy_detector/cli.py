@@ -7,6 +7,7 @@ from importlib import resources
 import yaml
 
 LOCAL_CONFIG = "config.yaml"
+OPENAI_KEY = "${OPENAI_API_KEY}"
 
 
 def default_config_path() -> str | None:
@@ -63,11 +64,23 @@ def build_llm(provider: str, cfg: dict):
             model=cfg.get("model", "claude-haiku-4-5-20251001"),
         )
     elif provider == "openai":
-        from fallacy_detector.adapters.llm.openai_adapter import OpenAIAdapter
-        return OpenAIAdapter(
-            api_key=resolve_env(cfg["api_key"]),
-            model=cfg.get("model", "gpt-4o-mini"),
-        )
+        from fallacy_detector.adapters.llm.base import SetupError
+        from fallacy_detector.adapters.llm.openai_adapter import (
+            DEFAULT_MODEL, OPENAI_URL, TIMEOUT_SECONDS, OpenAIAdapter, is_openai)
+        base_url = cfg.get("base_url") or OPENAI_URL
+        api_key = cfg.get("api_key", OPENAI_KEY)
+        if api_key == OPENAI_KEY and not is_openai(base_url):
+            api_key = None  # the profile's default: never send an OpenAI key to another server
+        try:
+            return OpenAIAdapter(
+                api_key=resolve_env(api_key),
+                model=cfg.get("model", DEFAULT_MODEL),
+                base_url=base_url,
+                reasoning_effort=cfg.get("reasoning_effort"),
+                timeout_seconds=cfg.get("timeout_seconds", TIMEOUT_SECONDS),
+            )
+        except SetupError as e:
+            _usage_error(str(e))
     elif provider == "ollama":
         from fallacy_detector.adapters.llm.ollama_adapter import OllamaAdapter
         return OllamaAdapter(
@@ -217,7 +230,8 @@ def main() -> None:
             if not pipeline.run_text(text):
                 sys.exit(1)
         elif args.realtime:
-            pipeline.run()
+            if not pipeline.run():
+                sys.exit(1)
         elif not pipeline.run_batch():
             sys.exit(1)
     except KeyboardInterrupt:

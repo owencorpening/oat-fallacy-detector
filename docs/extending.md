@@ -22,7 +22,8 @@ class MyProviderAdapter(LLMAdapter):
 
     def ask(self, prompt: str) -> Reply:
         # Batch mode: the base class splits the transcript, builds the prompts and parses the replies.
-        # Raise on failure; never return an empty reply to mean "no fallacies".
+        # Never return an empty reply to mean "no fallacies". Raise instead (both are in base.py):
+        # SetupError for a wrong key, address or model; NoAnswer when only this request failed.
         response = self._client.complete(model=self._model, prompt=prompt)
         return Reply(response.text, cut_off=response.hit_length_limit)
 ```
@@ -42,9 +43,10 @@ elif provider == "myprovider":
 
 ```yaml
 llm:
-  provider: myprovider
-  model: my-model-name
-  api_key: ${MY_PROVIDER_API_KEY}
+  default: myprovider
+  myprovider:
+    model: my-model-name
+    api_key: ${MY_PROVIDER_API_KEY}
 ```
 
 ## Add a new STT provider
@@ -78,8 +80,9 @@ elif provider == "mystt":
 
 ```yaml
 stt:
-  provider: mystt
-  api_key: ${MY_STT_API_KEY}
+  default: mystt
+  mystt:
+    api_key: ${MY_STT_API_KEY}
 ```
 
 ## Add a new audio source

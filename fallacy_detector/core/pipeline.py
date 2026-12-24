@@ -4,7 +4,7 @@ import threading
 import time
 import numpy as np
 
-from fallacy_detector.adapters.llm.base import LLMAdapter, PartProblem
+from fallacy_detector.adapters.llm.base import LLMAdapter, NoAnswer, PartProblem
 from fallacy_detector.adapters.stt.base import STTAdapter
 from fallacy_detector.transport.base import AudioSource
 
@@ -38,8 +38,12 @@ class Pipeline:
         self._context: collections.deque[str] = collections.deque(maxlen=context_window)
         self._seen: collections.deque[str] = collections.deque(maxlen=10)
         self._stop = threading.Event()
+        self._unchecked = False  # realtime: something could not be classified
+        self._lock = threading.Lock()
 
-    def run(self) -> None:
+    def run(self) -> bool:
+        """Realtime mode. False if any of the transcript could not be checked."""
+        threads: list[threading.Thread] = []
         _err("Listening (waiting for audio)…")
         try:
             for chunk in self._source.chunks():
@@ -48,11 +52,17 @@ class Pipeline:
                 transcript = self._stt.transcribe(chunk)
                 if transcript:
                     print(".", end="", file=sys.stderr, flush=True)
-                    threading.Thread(target=self._classify, args=(transcript,), daemon=True).start()
+                    threads = [t for t in threads if t.is_alive()]
+                    threads.append(threading.Thread(target=self._classify, args=(transcript,), daemon=True))
+                    threads[-1].start()
+            if not self._stop.is_set():
+                for thread in threads:  # the last chunks' answers are still on their way
+                    thread.join()
         except BaseException as e:
             _err(f"\nrun() exited with {type(e).__name__}: {e}")
             raise
         _err("\nStream ended.")
+        return not self._unchecked
 
     def run_batch(self) -> bool:
         """Transcribe everything, then classify it. False if any of the transcript could not be checked."""
@@ -113,9 +123,16 @@ class Pipeline:
     def _classify(self, transcript: str) -> None:
         try:
             result = self._llm.classify(transcript, list(self._context))
+        except NoAnswer as e:  # this chunk only; keep listening
+            self._unchecked = True
+            _err(f'\nNot checked: "{" ".join(transcript.split()[:8])}": {e}')
+            return
         except Exception as e:
-            _err(f"\nError: {e}")
-            self._stop.set()
+            with self._lock:  # chunks already on their way fail the same way: say it once
+                self._unchecked, first = True, not self._stop.is_set()
+                self._stop.set()
+            if first:
+                _err(f"\nError: {e}")
             return
 
         self._context.append(transcript)

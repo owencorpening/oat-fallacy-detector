@@ -11,6 +11,14 @@ from fallacy_detector.core.classifier import (
 from fallacy_detector.core.fallacies import FallacyResult
 
 
+class SetupError(Exception):
+    """Something only the user can fix (key, address, model). Every request would fail the same way."""
+
+
+class NoAnswer(Exception):
+    """This request got no usable answer; the next one may."""
+
+
 @dataclass
 class Reply:
     """A model's raw answer to a batch prompt."""
@@ -45,7 +53,8 @@ class LLMAdapter(ABC):
         ...
 
     def classify_all(self, transcript: str) -> BatchResult:
-        """Classify a full transcript, part by part (batch mode). A failed part doesn't stop the rest."""
+        """Classify a full transcript, part by part (batch mode). A failed part doesn't stop the rest,
+        unless the very first request shows the setup is wrong: that SetupError is raised once."""
         parts = split_transcript(transcript)
         batch = BatchResult(parts=len(parts))
         flags = []
@@ -55,6 +64,8 @@ class LLMAdapter(ABC):
                 reply = self.ask(build_batch_prompt(transcript, start, end))
                 entries, cut_off = parse_batch_reply(reply.text)
             except Exception as e:
+                if isinstance(e, SetupError) and number == 1:
+                    raise
                 batch.failed.append(PartProblem(number, opening, str(e) or type(e).__name__))
                 continue
             found, unlocated = to_flags(transcript, start, end, entries)
