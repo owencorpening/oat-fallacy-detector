@@ -227,7 +227,8 @@ class Release:
             shutil.rmtree(trial, ignore_errors=True)
         for f in (wheel, sdist):
             say(f"  {f}\n    {f.stat().st_size:,} bytes, SHA-256 {hashlib.sha256(f.read_bytes()).hexdigest()}")
-        dirty = [line[3:] for line in git("status", "--porcelain").splitlines() if line[3:] not in self.before]
+        touched = git("diff", "--name-only", "HEAD").splitlines() + git("ls-files", "--others", "--exclude-standard").splitlines()
+        dirty = [f for f in touched if f not in self.before]
         if dirty:
             raise Stop("The checks or the build changed other files: " + ", ".join(dirty))
 
