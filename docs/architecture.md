@@ -34,7 +34,9 @@ Audio sources implement `AudioSource.chunks()`, which yields `float32` 16 kHz mo
 
 ### LLM adapters (`fallacy_detector/adapters/llm/`)
 
-`LLMAdapter.classify(transcript, context) → FallacyResult | None` — sends the transcript plus recent context to the model and returns a parsed result or `None` if clean.
+`LLMAdapter.classify(transcript, context) → FallacyResult | None` — sends the transcript plus recent context to the model and returns a parsed result or `None` if clean (`--realtime`).
+
+`LLMAdapter.ask(prompt) → Reply` — sends one batch prompt and returns the raw text, plus whether the provider cut it off. The base class's `classify_all(transcript) → BatchResult` does the rest (see [Batch mode](#batch-mode-the-default)).
 
 | Adapter | Key dep | Notes |
 |---------|---------|-------|
@@ -51,9 +53,19 @@ Audio sources implement `AudioSource.chunks()`, which yields `float32` 16 kHz mo
 
 ### Entry point (`fallacy_detector/cli.py`)
 
-Parses CLI args, reads `config.yaml`, wires up the chosen source/STT/LLM, and calls `Pipeline.run()`.
+Parses CLI args, reads `config.yaml`, wires up the chosen source/STT/LLM, and calls `Pipeline.run_batch()`, or `Pipeline.run()` with `--realtime`. Exits 1 if a batch run left any part unchecked.
 
-## Data flow
+## Batch mode (the default)
+
+Ported from the web demo's Worker (`worker/src/analyze.js`):
+
+1. Transcribe everything, then split it into parts of up to 6,000 characters at line or sentence ends.
+2. Ask the model about each part in turn, with the 600 characters before it as context.
+3. Parse each reply, allowing code fences, surrounding text and a cut-off end. Only a real empty array counts as "no fallacies"; anything else unreadable marks the part as failed.
+4. Drop unsupported fallacy names and quotes that aren't in the part, and report the same fallacy on overlapping text once.
+5. Print flags to stdout; warnings, failed parts or `No fallacies found.` go to stderr.
+
+## Data flow (`--realtime`)
 
 ```
 1. AudioSource.chunks()

@@ -1,4 +1,4 @@
-from fallacy_detector.adapters.llm.base import LLMAdapter
+from fallacy_detector.adapters.llm.base import LLMAdapter, Reply
 from fallacy_detector.core.fallacies import FallacyResult
 
 
@@ -9,4 +9,7 @@ class OpenAIAdapter(LLMAdapter):
         raise NotImplementedError("OpenAI LLM adapter is not yet implemented")
 
     def classify(self, transcript: str, context: list[str]) -> FallacyResult | None:
+        raise NotImplementedError
+
+    def ask(self, prompt: str) -> Reply:
         raise NotImplementedError

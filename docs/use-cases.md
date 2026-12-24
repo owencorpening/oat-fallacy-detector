@@ -53,9 +53,11 @@ Wrap the tool in a shell loop to process a folder:
 ```bash
 for f in recordings/*.mp3; do
   echo "=== $f ===" >> output.txt
-  fallacy-detector --source file --file "$f" >> output.txt
+  fallacy-detector --source file --file "$f" >> output.txt || echo "INCOMPLETE: $f" >> output.txt
 done
 ```
+
+The command exits with status 1 when any part of a transcript couldn't be checked, so an empty result with status 0 is a clean one (or a file with no speech; stderr says which).
 
 ## Educational use
 
@@ -68,6 +70,8 @@ fallacy-detector --source file --file debate.wav | sort | uniq -c | sort -rn
 That gives a ranked frequency count of which fallacies appeared most.
 
 ## Reducing cost on long content
+
+Long transcripts are sent in parts of up to 6,000 characters, one request per part: see [Results and exit status](../README.md#results-and-exit-status) for how many and what that costs.
 
 The default model (`claude-haiku-4-5-20251001`) is fast and cheap. For long recordings where accuracy matters more than cost:
 
