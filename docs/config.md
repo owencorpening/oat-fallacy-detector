@@ -143,7 +143,7 @@ stay under the limit.
 
 | An hour of audio on Groq | 15 s pieces (before) | Now |
 | --- | --- | --- |
-| Requests | 240 | about 7 (60 to 120 for a live source) |
+| Requests | 240 | about 8, at most 12 (60 to 120 for a live source) |
 | Cost with `whisper-large-v3-turbo`, $0.04 an hour | $0.04 | $0.04 |
 
 The [rate limits](https://console.groq.com/docs/rate-limits) listed that day
@@ -151,7 +151,10 @@ were 100 requests and 2 hours of audio a day, and 30 minutes of audio an hour.
 Before, 25 minutes of audio used up the requests; now the audio limits come
 first. Your own limits are in your Groq account.
 
-**Local Whisper** used 0.6 GB_PLACEHOLDER
+**Local Whisper** with `tiny` used at most 811 MB of memory on a 2-hour file,
+and took 5 min 26 s on a Ryzen 7 5700U. Memory doesn't grow with the length of
+the recording. Bigger models need more:
+[measurements](evaluations/local-whisper.md#cost).
 
 ## Environment variables
 
