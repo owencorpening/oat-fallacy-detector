@@ -3,11 +3,11 @@
 //
 // Spending is capped per UTC day and per calendar month (Budget Durable Object), each visitor is limited per hour and
 // per day, and texts over 30,000 characters are refused. Transcripts are never logged or stored: no console calls,
-// and only money totals and hashed visitor counts are written.
+// and only money totals, daily counts and (until midnight UTC) hashed visitor counts are written.
 //
 // Routes:
 //   POST /analyze  {"text": "..."}         from the page (Origin must be in ALLOWED_ORIGINS)
-//   GET  /stats    Authorization: Bearer <STATS_TOKEN>   today's and this month's estimated spend
+//   GET  /stats    Authorization: Bearer <STATS_TOKEN>   today's and this month's estimated spend, and a 7-day history of counts
 //   GET  /health                           {"ok": true} without calling Claude
 
 import Anthropic from "@anthropic-ai/sdk";
