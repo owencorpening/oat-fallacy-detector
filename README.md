@@ -14,7 +14,7 @@ Real-time CLI tool that listens to audio, transcribes it, and flags logical fall
 [AD HOMINEM 0.91] "why would we listen to her — she went bankrupt twice"
 ```
 
-Audio comes from a microphone, local file, HTTP stream, or YouTube URL. By default, transcription runs on Groq's hosted Whisper and classification on Anthropic's Claude; local Whisper and a local Ollama model are the alternatives. All three are swappable via `config.yaml`.
+Audio comes from a microphone, local file, HTTP stream, or YouTube URL. It also reads transcripts: plain text, `.srt`, `.vtt`, and YouTube captions. By default, transcription runs on Groq's hosted Whisper and classification on Anthropic's Claude; local Whisper and a local Ollama model are the alternatives. All three are swappable via `config.yaml`.
 
 ## Install
 
@@ -49,14 +49,20 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -q
 ```
 
-## Audio sources
+## Sources
 
 | Source | Flag | Example |
 | ------ | ---- | ------- |
 | Microphone (default) | `--source mic` | `fallacy-detector` |
 | Local file | `--source file --file path/to/audio.wav` | `fallacy-detector --source file --file debate.mp3` |
+| Transcript (`.txt`, `.srt`, `.vtt`) | `--source text --file path/to/debate.txt` | `fallacy-detector --source text --file debate.srt` |
+| Transcript on stdin | `--source text --file -` | `pbpaste \| fallacy-detector --source text --file -` |
 | HTTP stream | `--source stream --url <url>` | `fallacy-detector --source stream --url http://...` |
 | YouTube | `--source youtube --url <url>` | `fallacy-detector --source youtube --url https://youtu.be/...` |
+
+**Text needs no transcription key.** With `--source text`, only the classification provider's key is used, and with `--llm ollama` no key at all. Caption numbers, times and repeated lines are removed before the text is checked. A file with nothing to check is an error (exit status 1).
+
+**YouTube uses captions when it can:** the video's manual captions in its own language, then the automatic ones, then the audio. stderr says which was used. `--audio` always transcribes the audio, and so does `--realtime`.
 
 ## Results and exit status
 
@@ -70,7 +76,7 @@ By default the whole recording is transcribed first, then checked. (`--realtime`
 
 ## Configuration
 
-All options live in `config.yaml`. `fallacy-detector` reads `./config.yaml` if there is one in the current folder, otherwise the default config that ships with the package; `--config path/to/file.yaml` picks another. The defaults are `groq` for transcription (model `whisper-large-v3-turbo`) and `anthropic` for classification (model `claude-haiku-4-5-20251001`), so both `GROQ_API_KEY` and `ANTHROPIC_API_KEY` must be set. Use `--stt whisper-local` or `--llm ollama` to run either step locally instead.
+All options live in `config.yaml`. `fallacy-detector` reads `./config.yaml` if there is one in the current folder, otherwise the default config that ships with the package; `--config path/to/file.yaml` picks another. The defaults are `groq` for transcription (model `whisper-large-v3-turbo`) and `anthropic` for classification (model `claude-haiku-4-5-20251001`), so `ANTHROPIC_API_KEY` must be set, and `GROQ_API_KEY` too when there is audio to transcribe. Use `--stt whisper-local` or `--llm ollama` to run either step locally instead.
 
 ```yaml
 stt:
@@ -113,7 +119,7 @@ Definitions and examples: [docs/fallacies.md](https://github.com/owencorpening/o
 ## Docs
 
 - [Getting started](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/getting-started.md) — install, first run, troubleshooting
-- [Use cases](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/use-cases.md) — YouTube, streams, files, batch processing
+- [Use cases](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/use-cases.md) — YouTube, streams, files, transcripts, batch processing
 - [Architecture](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/architecture.md) — how the pipeline works
 - [Config reference](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md) — all config options
 - [Fallacies](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/fallacies.md) — what's detected and how

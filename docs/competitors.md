@@ -11,6 +11,7 @@ What most people would reach for instead is a general chatbot such as ChatGPT: p
 | Price | Free, MIT; the default hosted providers use your own API keys | Free tier; file uploads limited | Free, MIT |
 | Install | `pipx install fallacy-detector` | None, in the browser | Clone and run, with conda and pip |
 | Live audio | Yes: microphone, file, HTTP stream or YouTube | Not stated | Yes, routed through a VB-Audio virtual device |
+| Transcript files | Yes: `.txt`, `.srt`, `.vtt` and YouTube captions | Yes, pasted or uploaded | Not stated |
 | Transcription | Whisper, hosted (Groq) or local | Not stated | Whisper, local or through the API |
 | Classification | Claude or a local Ollama model, swappable | Its own model | A local model, or the ChatGPT API |
 | Fallacies reported | 10 named types, each with a confidence score | Whatever you ask for | Not stated |

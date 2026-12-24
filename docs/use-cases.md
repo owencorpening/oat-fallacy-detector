@@ -12,13 +12,29 @@ For better pickup of audio playing from speakers, route system audio to a virtua
 
 ## Analyze a YouTube video
 
-Pass a YouTube URL directly. `yt-dlp` downloads and pipes the audio; no file is saved.
+Pass a YouTube URL directly. If the video has captions, they are checked straight away, with no transcription: manual captions first, then automatic ones. Otherwise `yt-dlp` pipes the audio to be transcribed; no file is saved. stderr says which was used.
 
 ```bash
 fallacy-detector --source youtube --url "https://www.youtube.com/watch?v=..."
 ```
 
-This works on most public videos, including long-form content. The video plays through at normal speed — use a longer `chunk_seconds` if the speech is dense.
+This works on most public videos, including long-form content. Automatic captions often have no punctuation and some wrong words. To transcribe the audio instead, add `--audio`:
+
+```bash
+fallacy-detector --source youtube --audio --url "https://www.youtube.com/watch?v=..."
+```
+
+## Check a transcript
+
+Plain text, `.srt` and `.vtt` files need no transcription, so no Groq key:
+
+```bash
+fallacy-detector --source text --file debate.txt
+fallacy-detector --source text --file captions.srt
+cat debate.txt | fallacy-detector --source text --file -
+```
+
+With `--llm ollama` nothing leaves your machine and no API key is needed.
 
 ## Analyze a local recording
 
@@ -61,10 +77,10 @@ The command exits with status 1 when any part of a transcript couldn't be checke
 
 ## Educational use
 
-Paste a debate transcript into a text file and route it through a TTS engine, or just use a recording. The output is structured enough to parse and score:
+Paste a debate transcript into a text file, or use a recording. The output is structured enough to parse and score:
 
 ```bash
-fallacy-detector --source file --file debate.wav | sort | uniq -c | sort -rn
+fallacy-detector --source text --file debate.txt | sort | uniq -c | sort -rn
 ```
 
 That gives a ranked frequency count of which fallacies appeared most.

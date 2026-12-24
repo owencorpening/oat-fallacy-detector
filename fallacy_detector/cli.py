@@ -79,6 +79,46 @@ def build_llm(provider: str, cfg: dict):
         sys.exit(1)
 
 
+def _usage_error(message: str) -> None:
+    print(f"Error: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def read_transcript(path: str | None) -> str:
+    """The text of a transcript file, or of stdin for "-". Exits 1 if there is nothing to check."""
+    from fallacy_detector.core.transcript import TranscriptError, parse_transcript
+
+    if not path:
+        _usage_error("--file required with --source text (use --file - for stdin)")
+    name = "stdin" if path == "-" else path
+    try:
+        if path == "-":
+            data = sys.stdin.buffer.read()
+        else:
+            with open(path, "rb") as f:
+                data = f.read()
+        return parse_transcript(data, captions=path.lower().endswith((".srt", ".vtt"))).text
+    except OSError as e:
+        _usage_error(f"can't read {name}: {e.strerror or e}")
+    except TranscriptError as e:
+        _usage_error(f"can't use {name}: {e}")
+
+
+def read_youtube_captions(url: str | None) -> str | None:
+    """The video's caption text, or None to transcribe its audio instead. Says which on stderr."""
+    if not url:
+        _usage_error("--url required with --source youtube")
+    from fallacy_detector.transport.youtube import fetch_captions
+
+    found = fetch_captions(url, log=lambda message: print(message, file=sys.stderr))
+    if found is None:
+        print("No usable captions; transcribing the audio.", file=sys.stderr)
+        return None
+    kind, transcript = found
+    print(f"Using the video's {kind} captions (--audio transcribes the audio instead).", file=sys.stderr)
+    return transcript.text
+
+
 def build_source(args, pipeline_cfg: dict):
     sample_rate = pipeline_cfg.get("sample_rate", 16000)
     chunk_seconds = pipeline_cfg.get("chunk_seconds", 5)
@@ -127,13 +167,16 @@ def main() -> None:
         default=default_config_path(),
         help="Config file (default: ./config.yaml if it exists, else the packaged default)",
     )
-    parser.add_argument("--source", choices=["file", "stream", "youtube", "mic", "phone"], default="mic")
-    parser.add_argument("--file", help="Path to audio file (with --source file)")
+    parser.add_argument("--source", choices=["file", "text", "stream", "youtube", "mic", "phone"], default="mic")
+    parser.add_argument("--file", help="Path to an audio file (--source file) or a .txt, .srt or .vtt transcript (--source text; - for stdin)")
     parser.add_argument("--url", help="URL for --source stream or youtube")
+    parser.add_argument("--audio", action="store_true", help="With --source youtube, transcribe the audio even if the video has captions")
     parser.add_argument("--realtime", action="store_true", help="Classify each chunk as it arrives instead of waiting for the full transcript")
     parser.add_argument("--llm", help="LLM profile to use, e.g. ollama or anthropic (overrides config default)")
     parser.add_argument("--stt", help="STT profile to use, e.g. whisper-local or groq (overrides config default)")
     args = parser.parse_args()
+    if args.realtime and args.source == "text":
+        _usage_error("--realtime needs an audio source, not --source text")
 
     config = load_config(args.config)
     pipeline_cfg = config.get("pipeline", {})
@@ -147,9 +190,19 @@ def main() -> None:
     llm_provider = args.llm or llm_cfg.get("default", "ollama")
     llm_profile = llm_cfg.get(llm_provider, {})
 
-    stt = build_stt(stt_provider, stt_profile, sample_rate)
     llm = build_llm(llm_provider, llm_profile)
-    source = build_source(args, pipeline_cfg)
+
+    # Transcription is only set up when there is audio to transcribe, so text
+    # and captions don't need its API key.
+    text = None
+    if args.source == "text":
+        text = read_transcript(args.file)
+    elif args.source == "youtube" and not args.audio and not args.realtime:
+        text = read_youtube_captions(args.url)
+    stt = source = None
+    if text is None:
+        stt = build_stt(stt_provider, stt_profile, sample_rate)
+        source = build_source(args, pipeline_cfg)
 
     from fallacy_detector.core.pipeline import Pipeline
     pipeline = Pipeline(
@@ -160,7 +213,10 @@ def main() -> None:
     )
 
     try:
-        if args.realtime:
+        if text is not None:
+            if not pipeline.run_text(text):
+                sys.exit(1)
+        elif args.realtime:
             pipeline.run()
         elif not pipeline.run_batch():
             sys.exit(1)
