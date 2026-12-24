@@ -67,7 +67,8 @@ Ported from the web demo's Worker (`worker/src/analyze.js`):
 2. Ask the model about each part in turn, with the 600 characters before it as context.
 3. Parse each reply, allowing code fences, surrounding text and a cut-off end. Only a real empty array counts as "no fallacies"; anything else unreadable marks the part as failed.
 4. Drop unsupported fallacy names and quotes that aren't in the part, and report the same fallacy on overlapping text once.
-5. Print flags to stdout; warnings, failed parts or `No fallacies found.` go to stderr.
+5. Look up each quote's start time from the caption or audio chunk it begins in.
+6. Print flags to stdout, as text or JSON; warnings, failed parts or `No fallacies found.` go to stderr.
 
 ## Data flow (`--realtime`)
 
@@ -81,7 +82,8 @@ Ported from the web demo's Worker (`worker/src/analyze.js`):
       context_deque.append(transcript)
 
 3. If result is not None:
-      print(str(result))   →  "[STRAW MAN 0.87] \"quote\""
+      print it   →  "[STRAW MAN 0.87] \"quote\"", then its time, link and reason
+      (or one JSON line with --format json: see output.md)
 ```
 
 ## Context window

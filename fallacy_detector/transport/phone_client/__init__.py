@@ -1,6 +1,7 @@
 import pathlib
 import queue
 import socket
+import sys
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -78,7 +79,7 @@ class PhoneClientAudioSource(AudioSource):
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
         ip = _local_ip()
-        print(f"Phone client ready — open http://{ip}:{port}/ in your browser", flush=True)
+        print(f"Phone client ready — open http://{ip}:{port}/ in your browser", file=sys.stderr, flush=True)
 
     def chunks(self) -> Iterator[np.ndarray]:
         buf: list[np.ndarray] = []

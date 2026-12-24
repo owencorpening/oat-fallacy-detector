@@ -28,7 +28,18 @@ class Cue:
 @dataclass
 class Transcript:
     text: str  # what the model sees
-    cues: list[Cue] = field(default_factory=list)
+    cues: list[Cue] = field(default_factory=list)  # their texts, one character apart, make up text
+    video_url: str | None = None  # a YouTube watch address, for links to a moment
+
+    def time_at(self, position: int) -> float | None:
+        """When the cue or audio chunk holding this offset in the text starts."""
+        start, offset = None, 0
+        for cue in self.cues:
+            if offset > position:
+                break
+            start = cue.start
+            offset += len(cue.text) + 1
+        return start
 
 
 def decode(data: bytes) -> str:

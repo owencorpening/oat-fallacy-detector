@@ -18,6 +18,8 @@ Pass a YouTube URL directly. If the video has captions, they are checked straigh
 fallacy-detector --source youtube --url "https://www.youtube.com/watch?v=..."
 ```
 
+Each flag has a link that opens the video at that moment ([how exact](output.md#how-exact-the-times-are)).
+
 This works on most public videos, including long-form content. Automatic captions often have no punctuation and some wrong words. To transcribe the audio instead, add `--audio`:
 
 ```bash
@@ -77,10 +79,10 @@ The command exits with status 1 when any part of a transcript couldn't be checke
 
 ## Educational use
 
-Paste a debate transcript into a text file, or use a recording. The output is structured enough to parse and score:
+Paste a debate transcript into a text file, or use a recording. Each flag comes with a one-sentence reason to discuss. To count them (this uses [jq](https://jqlang.org)):
 
 ```bash
-fallacy-detector --source text --file debate.txt | sort | uniq -c | sort -rn
+fallacy-detector --source text --file debate.txt --format json | jq -r '.flags[].fallacy' | sort | uniq -c | sort -rn
 ```
 
 That gives a ranked frequency count of which fallacies appeared most.
