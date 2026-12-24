@@ -82,13 +82,21 @@ Supported formats: anything `ffmpeg` can decode (mp3, wav, m4a, ogg, flac, etc.)
 
 ## Test with a YouTube URL
 
-Pass any public YouTube URL to analyze it without downloading:
+Pass any public YouTube URL. Its captions are used if it has any, otherwise its audio is transcribed (`--audio` always transcribes):
 
 ```bash
 fallacy-detector --source youtube --url "https://www.youtube.com/watch?v=..."
 ```
 
-Audio streams in real time — output appears chunk by chunk as it plays through.
+stderr says which was used. The flags appear once the whole transcript has been checked.
+
+## Test with a transcript
+
+A `.txt`, `.srt` or `.vtt` file needs no transcription, so no `GROQ_API_KEY`:
+
+```bash
+fallacy-detector --source text --file debate.txt
+```
 
 ## Troubleshooting
 

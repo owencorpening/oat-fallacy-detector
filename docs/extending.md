@@ -114,7 +114,7 @@ elif source == "mysource":
 3. Add it to the `--source` choices in the argparse block:
 
 ```python
-parser.add_argument("--source", choices=["file", "stream", "youtube", "mic", "mysource"])
+parser.add_argument("--source", choices=["file", "text", "stream", "youtube", "mic", "phone", "mysource"])
 ```
 
 ## Add or tune fallacies

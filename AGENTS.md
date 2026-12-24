@@ -34,6 +34,7 @@ fallacy-detector/
     core/
       pipeline.py        # audio capture → STT → LLM → stdout
       fallacies.py       # FallacyDefinition, FallacyResult, top-10 definitions + examples
+      transcript.py      # plain text, .srt and .vtt → one transcript
       classifier.py      # prompt builder + response parser
     transport/           # audio sources: mic, file, stream, YouTube, phone
     cli.py               # CLI entry point (the fallacy-detector command)

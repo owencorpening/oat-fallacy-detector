@@ -23,6 +23,8 @@ Audio sources implement `AudioSource.chunks()`, which yields `float32` 16 kHz mo
 | `StreamURLAudioSource` | `fallacy_detector/transport/stream_url.py` | HTTP audio stream |
 | `YouTubeAudioSource` | `fallacy_detector/transport/youtube.py` | YouTube URL via `yt-dlp` |
 
+Text skips this step and the STT adapter. `--source text` (a file or stdin) and YouTube captions (`fetch_captions()` in `youtube.py`) go through `core/transcript.py`, then straight to `Pipeline.run_text()`. YouTube falls back to the audio source when a video has no usable captions.
+
 ### STT adapters (`fallacy_detector/adapters/stt/`)
 
 `STTAdapter.transcribe(chunk: np.ndarray) → str` — takes a chunk, returns a transcript string (empty string if nothing audible).
@@ -48,12 +50,13 @@ Audio sources implement `AudioSource.chunks()`, which yields `float32` 16 kHz mo
 | Module | Responsibility |
 |--------|----------------|
 | `pipeline.py` | Orchestrates chunk → STT → LLM → print loop |
+| `transcript.py` | Reads plain text, `.srt` and `.vtt`; keeps each caption's start time |
 | `classifier.py` | Builds the LLM prompt; parses JSON response |
 | `fallacies.py` | `FallacyDefinition` list + `FallacyResult` dataclass |
 
 ### Entry point (`fallacy_detector/cli.py`)
 
-Parses CLI args, reads `config.yaml`, wires up the chosen source/STT/LLM, and calls `Pipeline.run_batch()`, or `Pipeline.run()` with `--realtime`. Exits 1 if a batch run left any part unchecked.
+Parses CLI args, reads `config.yaml`, wires up the chosen source/STT/LLM (no STT for text or captions), and calls `Pipeline.run_batch()`, `Pipeline.run_text()` for text, or `Pipeline.run()` with `--realtime`. Exits 1 if a batch run left any part unchecked.
 
 ## Batch mode (the default)
 

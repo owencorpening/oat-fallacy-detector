@@ -27,9 +27,9 @@ def _describe(problem: PartProblem, parts: int) -> str:
 class Pipeline:
     def __init__(
         self,
-        source: AudioSource,
-        stt: STTAdapter,
-        llm: LLMAdapter,
+        source: AudioSource | None = None,
+        stt: STTAdapter | None = None,
+        llm: LLMAdapter | None = None,
         context_window: int = 3,
     ):
         self._source = source
@@ -75,7 +75,10 @@ class Pipeline:
             _err("No speech detected.")
             return True
 
-        full = " ".join(chunks)
+        return self.run_text(" ".join(chunks))
+
+    def run_text(self, full: str) -> bool:
+        """Classify a finished transcript; needs no source or STT. False if any of it could not be checked."""
         stop2 = threading.Event()
         t2 = threading.Thread(target=_dot_progress, args=("Analyzing", stop2), daemon=True)
         t2.start()
