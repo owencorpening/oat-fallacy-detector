@@ -129,7 +129,7 @@ def parse_batch_reply(raw: str) -> tuple[list[dict], bool]:
 
     Accepts a clean array, one wrapped in prose or code fences, an object holding an array, and a
     reply cut off partway (keeps every entry that closed). Raises UnreadableReply for anything else.
-    Stricter than the Worker: only a real empty array counts as "no fallacies".
+    Only a real empty array counts as "no fallacies". The Worker's parseReply follows the same rules.
     """
     text = re.sub(r"```(?:json)?", "", raw or "", flags=re.I).strip()
     entries = _entries(text)

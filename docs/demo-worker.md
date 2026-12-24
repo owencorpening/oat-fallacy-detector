@@ -9,6 +9,10 @@ prompt to paste into their own Claude or ChatGPT instead, so it never just break
 - Same 10 fallacies, prompt and answer shape as the CLI and the browser demo ([`worker/src/analyze.js`](../worker/src/analyze.js))
 - Routes: `POST /analyze` (from the site only), `GET /stats` (needs the stats token), `GET /health`
 
+A reply the Worker can't read comes back as `unreadable_answer`, never as "no fallacies", and the page says "The check
+didn't finish, please try again." The Worker reads replies by the same rules as the CLI (`parse_batch_reply` in
+`fallacy_detector/core/classifier.py`); change both together. An unreadable reply still counts at its real cost.
+
 ## How the money is capped
 
 Three layers, from tightest to the one that can't fail:
@@ -93,7 +97,7 @@ All from `worker/` (`npm ci` once first):
 cd worker && npm ci && npm test
 ```
 
-13 tests with Claude stubbed out (no network, no key, no money): chunking, reply parsing, the caps, in-flight holds,
+Tests with Claude stubbed out (no network, no key, no money): chunking, every reply shape, the caps, in-flight holds,
 per-visitor limits, hashing, failures and `/stats`. They aren't in CI.
 
 ## Setting it up from scratch
