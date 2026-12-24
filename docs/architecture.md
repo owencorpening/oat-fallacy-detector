@@ -43,7 +43,8 @@ Text skips this step and the STT adapter. `--source text` (a file or stdin) and 
 | Adapter | Key dep | Notes |
 |---------|---------|-------|
 | `AnthropicAdapter` | `anthropic` | Uses Claude; default |
-| `OpenAIAdapter` | `openai` | Uses GPT models |
+| `OllamaAdapter` | none | A local Ollama server |
+| `OpenAIAdapter` | none | OpenAI, or any server with its Chat Completions API |
 
 ### Core (`fallacy_detector/core/`)
 
@@ -56,7 +57,7 @@ Text skips this step and the STT adapter. `--source text` (a file or stdin) and 
 
 ### Entry point (`fallacy_detector/cli.py`)
 
-Parses CLI args, reads `config.yaml`, wires up the chosen source/STT/LLM (no STT for text or captions), and calls `Pipeline.run_batch()`, `Pipeline.run_text()` for text, or `Pipeline.run()` with `--realtime`. Exits 1 if a batch run left any part unchecked.
+Parses CLI args, reads `config.yaml`, wires up the chosen source/STT/LLM (no STT for text or captions), and calls `Pipeline.run_batch()`, `Pipeline.run_text()` for text, or `Pipeline.run()` with `--realtime`. Exits 1 if any part of the transcript was left unchecked.
 
 ## Batch mode (the default)
 

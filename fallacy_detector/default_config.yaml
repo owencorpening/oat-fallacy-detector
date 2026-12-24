@@ -19,6 +19,12 @@ llm:
     model: claude-haiku-4-5-20251001
     api_key: ${ANTHROPIC_API_KEY}
 
+  openai:   # or any server with the same Chat Completions API: see docs/config.md
+    model: gpt-6-luna
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
+    reasoning_effort: none   # remove for a server that doesn't know it
+
 pipeline:
   chunk_seconds: 15
   context_window: 3   # number of previous chunks included in LLM context

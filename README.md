@@ -14,7 +14,7 @@ Real-time CLI tool that listens to audio, transcribes it, and flags logical fall
 [AD HOMINEM 0.91] "why would we listen to her — she went bankrupt twice"
 ```
 
-Audio comes from a microphone, local file, HTTP stream, or YouTube URL. It also reads transcripts: plain text, `.srt`, `.vtt`, and YouTube captions. By default, transcription runs on Groq's hosted Whisper and classification on Anthropic's Claude; local Whisper and a local Ollama model are the alternatives. All three are swappable via `config.yaml`.
+Audio comes from a microphone, local file, HTTP stream, or YouTube URL. It also reads transcripts: plain text, `.srt`, `.vtt`, and YouTube captions. By default, transcription runs on Groq's hosted Whisper and classification on Anthropic's Claude; the alternatives are local Whisper, a local Ollama model, and OpenAI or any server with the same API. All are swappable via `config.yaml`.
 
 ## Install
 
@@ -76,7 +76,7 @@ By default the whole recording is transcribed first, then checked. (`--realtime`
 
 ## Configuration
 
-All options live in `config.yaml`. `fallacy-detector` reads `./config.yaml` if there is one in the current folder, otherwise the default config that ships with the package; `--config path/to/file.yaml` picks another. The defaults are `groq` for transcription (model `whisper-large-v3-turbo`) and `anthropic` for classification (model `claude-haiku-4-5-20251001`), so `ANTHROPIC_API_KEY` must be set, and `GROQ_API_KEY` too when there is audio to transcribe. Use `--stt whisper-local` or `--llm ollama` to run either step locally instead.
+All options live in `config.yaml`. `fallacy-detector` reads `./config.yaml` if there is one in the current folder, otherwise the default config that ships with the package; `--config path/to/file.yaml` picks another. The defaults are `groq` for transcription (model `whisper-large-v3-turbo`) and `anthropic` for classification (model `claude-haiku-4-5-20251001`), so `ANTHROPIC_API_KEY` must be set, and `GROQ_API_KEY` too when there is audio to transcribe. Use `--stt whisper-local` or `--llm ollama` to run either step locally instead, or `--llm openai` with `OPENAI_API_KEY` set to use OpenAI.
 
 ```yaml
 stt:
@@ -99,6 +99,12 @@ llm:
   anthropic:
     model: claude-haiku-4-5-20251001
     api_key: ${ANTHROPIC_API_KEY}
+
+  openai:   # or any server with the same Chat Completions API: see docs/config.md
+    model: gpt-6-luna
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
+    reasoning_effort: none   # remove for a server that doesn't know it
 
 pipeline:
   chunk_seconds: 15

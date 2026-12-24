@@ -94,11 +94,13 @@ The default model (`claude-haiku-4-5-20251001`) is fast and cheap. For long reco
 ```yaml
 # config.yaml
 llm:
-  provider: anthropic
-  model: claude-sonnet-4-6
+  default: anthropic
+  anthropic:
+    model: claude-sonnet-4-6
+    api_key: ${ANTHROPIC_API_KEY}
 ```
 
-For offline / zero-API-cost operation, use OpenAI-compatible local inference endpoints that accept the same request format.
+To pay nothing per request, use a model on your own computer: `--llm ollama`, or the `openai` provider pointed at a local server such as llama.cpp or LM Studio ([how](config.md#another-server-with-openais-api)). With local transcription too (`--stt whisper-local`), nothing leaves your machine.
 
 ## Increasing accuracy for noisy audio
 
@@ -107,8 +109,9 @@ Switch Whisper to a larger model for difficult audio conditions:
 ```yaml
 # config.yaml
 stt:
-  provider: whisper-local
-  model_size: small   # or medium for heavily accented/noisy speech
+  default: whisper-local
+  whisper-local:
+    model_size: small   # or medium for heavily accented/noisy speech
 ```
 
 Increase `chunk_seconds` if speech is slow or has long pauses between thoughts:

@@ -12,7 +12,6 @@ from fallacy_detector import cli
 from fallacy_detector.adapters.llm.anthropic_adapter import AnthropicAdapter
 from fallacy_detector.adapters.llm.base import Reply
 from fallacy_detector.adapters.llm.ollama_adapter import OllamaAdapter
-from fallacy_detector.adapters.llm.openai_adapter import OpenAIAdapter
 from fallacy_detector.core.classifier import (
     CHUNK_CHARS,
     UnreadableReply,
@@ -253,8 +252,3 @@ def test_ollama_batch_and_realtime():
         assert adapter.classify_all(SAMPLE).warnings
     with ollama_reply(ONE):
         assert adapter.classify(SAMPLE, []).name == "Straw Man"
-
-
-def test_openai_stub_still_says_not_implemented():
-    with pytest.raises(NotImplementedError):
-        OpenAIAdapter(api_key="x")

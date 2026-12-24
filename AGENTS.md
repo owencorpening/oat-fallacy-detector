@@ -29,7 +29,7 @@ Adapter pattern throughout — all providers are swappable via `config.yaml`.
 fallacy-detector/
   fallacy_detector/      # the package (published to PyPI as fallacy-detector)
     adapters/
-      llm/               # LLMAdapter base + anthropic_adapter, openai_adapter (stub)
+      llm/               # LLMAdapter base + anthropic_adapter, ollama_adapter, openai_adapter
       stt/               # STTAdapter base + whisper_local, openai_whisper (stub)
     core/
       pipeline.py        # audio capture → STT → LLM → stdout
@@ -65,13 +65,13 @@ and exits 1 if any part of the transcript could not be checked: never show a fai
 1. Create `fallacy_detector/adapters/llm/myprovider_adapter.py` subclassing `LLMAdapter`
 2. Implement `classify(transcript, context) → FallacyResult | None` (realtime) and `ask(prompt) → Reply` (batch)
 3. Add the provider name to `build_llm()` in `fallacy_detector/cli.py`
-4. Set `llm.provider: myprovider` in `config.yaml`
+4. Add an `llm.myprovider` section to `config.yaml` and `default_config.yaml`; `llm.default` picks the one in use
 
 ### Add a new STT provider
 1. Create `fallacy_detector/adapters/stt/myprovider.py` subclassing `STTAdapter`
 2. Implement `transcribe(audio_chunk: np.ndarray) → str`
 3. Add the provider name to `build_stt()` in `fallacy_detector/cli.py`
-4. Set `stt.provider: myprovider` in `config.yaml`
+4. Add an `stt.myprovider` section to `config.yaml` and `default_config.yaml`; `stt.default` picks the one in use
 
 ### Add or tune fallacies
 Edit `fallacy_detector/core/fallacies.py` — the `FALLACIES` list drives both the prompt and the parser.
@@ -80,16 +80,18 @@ Edit `fallacy_detector/core/fallacies.py` — the `FALLACIES` list drives both t
 
 ```yaml
 stt:
-  provider: whisper-local   # whisper-local | openai-whisper
-  model_size: tiny          # tiny | base | small | medium | large
+  default: groq             # groq | whisper-local (openai-whisper is a stub)
+  groq:
+    api_key: ${GROQ_API_KEY}
 
 llm:
-  provider: anthropic       # anthropic | openai
-  model: claude-haiku-4-5-20251001
-  api_key: ${ANTHROPIC_API_KEY}
+  default: anthropic        # anthropic | ollama | openai; one section each, see docs/config.md
+  anthropic:
+    model: claude-haiku-4-5-20251001
+    api_key: ${ANTHROPIC_API_KEY}
 
 pipeline:
-  chunk_seconds: 5          # audio window per inference call
+  chunk_seconds: 15         # audio window per inference call
   context_window: 3         # previous chunks fed to LLM for continuity
   sample_rate: 16000
 ```
