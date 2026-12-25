@@ -14,4 +14,5 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 - Transcripts that name their speakers: each flag says who was speaking, with a summary of flags and words per speaker. JSON has a new `speakers` field in each flag and at the top. If it isn't clear who spoke, nobody is named.
 - `--html report.html` also saves the result as one web page to share or print, with the flagged passages marked in the transcript. It opens offline and loads nothing. `--force` overwrites an existing file.
 - README: a comparison with other tools, and a standard badge row. (#22, #23, #24)
+- An accuracy test that counts false alarms as well as fallacies found, for any model, and first results for a small local one: [docs/accuracy.md](docs/accuracy.md). (#30)
 - The source package no longer includes the tests. (`bin/release`)

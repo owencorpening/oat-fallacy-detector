@@ -153,6 +153,7 @@ Definitions and examples: [docs/fallacies.md](https://github.com/owencorpening/o
 - [Architecture](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/architecture.md) — how the pipeline works
 - [Config reference](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md) — all config options
 - [Fallacies](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/fallacies.md) — what's detected and how
+- [Accuracy](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/accuracy.md) — how often it is right, how often it flags something sound, and how to test a model yourself
 - [Extending](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/extending.md) — adding providers and fallacies
 - [Alternatives](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/competitors.md) — how it compares with other tools
 - [Web demo Worker](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/demo-worker.md) — the Cloudflare Worker behind the site's demo page: spending caps, secrets, how to change or stop it
