@@ -50,3 +50,31 @@ def test_total_samples_preserved(audio_file):
     total = sum(len(c) for c in chunks)
     # 12s * 16000 = 192000 samples (allow small resampler rounding)
     assert abs(total - 12 * SAMPLE_RATE) < 512
+
+
+def test_sound_louder_than_full_scale_is_clipped_not_turned_over():
+    """Decoded MP3 goes past 1.0; as 16-bit numbers that used to wrap round to the other sign."""
+    import io
+    import wave
+
+    from fallacy_detector.adapters.stt.groq_whisper import _to_wav_bytes
+
+    data = _to_wav_bytes(np.array([1.2, -1.2, 0.5], np.float32), 16000)
+    with wave.open(io.BytesIO(data)) as f:
+        assert np.frombuffer(f.readframes(3), np.int16).tolist() == [32767, -32767, 16383]
+
+
+def test_ctrl_c_on_a_stream_keeps_the_part_not_yet_a_whole_chunk(audio_file):
+    from fallacy_detector.transport.stream_url import StreamURLAudioSource
+
+    source = StreamURLAudioSource(audio_file, chunk_seconds=5)
+    chunks = source.chunks()
+    first = next(chunks)
+    source._buf.append(np.ones(7, np.float32))  # decoded when Ctrl+C came
+    chunks.close()
+    rest = source.rest()
+    everything = np.concatenate(list(FileAudioSource(audio_file).chunks()))
+    held = len(rest) - 7
+    assert held < 16000  # the chunk already given out isn't in it again
+    assert rest.tolist() == [*everything[len(first) : len(first) + held], *[1] * 7]
+    assert len(source.rest()) == 0

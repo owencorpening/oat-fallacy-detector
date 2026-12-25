@@ -22,8 +22,24 @@ def load_config(path: str | None) -> dict:
     if path is None:
         text = resources.files("fallacy_detector").joinpath("default_config.yaml").read_text(encoding="utf-8")
         return yaml.safe_load(text)
-    with open(path) as f:
-        return yaml.safe_load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+    except OSError as e:
+        _usage_error(f"can't read {path}: {e.strerror or e}")
+    except (yaml.YAMLError, UnicodeDecodeError) as e:
+        where = getattr(e, "problem_mark", None)
+        _usage_error(f"{path} isn't valid YAML" + (f" (line {where.line + 1})" if where else ""))
+    if not isinstance(config, dict):
+        _usage_error(f"{path} isn't a Fallacy Detector config")
+    for name in ("stt", "llm", "pipeline"):  # a section or profile with nothing in it means the defaults
+        section = config[name] = {} if config.get(name) is None else config[name]
+        if not isinstance(section, dict):
+            _usage_error(f"{path} isn't a Fallacy Detector config: {name} should have settings under it")
+        for key, value in section.items():
+            if value is None:
+                section[key] = {}
+    return config
 
 
 def resolve_env(value: str) -> str:
@@ -43,10 +59,7 @@ def build_stt(provider: str, cfg: dict, sample_rate: int = 16000):
         return WhisperLocalAdapter(model_size=cfg.get("model_size", "tiny"))
     elif provider == "openai-whisper":
         from fallacy_detector.adapters.stt.openai_whisper import OpenAIWhisperAdapter
-        return OpenAIWhisperAdapter(
-            api_key=resolve_env(cfg["api_key"]),
-            model=cfg.get("model", "whisper-1"),
-        )
+        return OpenAIWhisperAdapter()
     elif provider == "groq":
         from fallacy_detector.adapters.stt.groq_whisper import GroqWhisperAdapter
         return GroqWhisperAdapter(
@@ -280,6 +293,18 @@ def main() -> None:
 
 
 def _run(args, json_out=None) -> None:
+    from fallacy_detector.adapters.llm.base import SetupError
+    from fallacy_detector.transport.base import SourceError
+
+    try:
+        _check(args, json_out)
+    except (SetupError, SourceError) as e:
+        _usage_error(str(e))
+    except ModuleNotFoundError as e:
+        _usage_error(f"this needs the Python package {e.name}, which isn't installed. Install fallacy-detector again, or that package")
+
+
+def _check(args, json_out) -> None:
     config = load_config(args.config)
     pipeline_cfg = config.get("pipeline", {})
     sample_rate = pipeline_cfg.get("sample_rate", 16000)
@@ -318,6 +343,7 @@ def _run(args, json_out=None) -> None:
             written = write_report(args.html, shown, args.force)
 
     from fallacy_detector.core.pipeline import Pipeline
+    from fallacy_detector.transport.base import SourceError
     pipeline = Pipeline(
         source=source,
         stt=stt,
@@ -342,6 +368,8 @@ def _run(args, json_out=None) -> None:
     except KeyboardInterrupt:
         print("\nStopped before the check finished.", file=sys.stderr)
         sys.exit(130)
+    except SourceError:
+        raise
     except Exception as e:
         print(f"\nFatal error: {type(e).__name__}: {e}", file=sys.stderr)
         raise

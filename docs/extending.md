@@ -110,6 +110,7 @@ from fallacy_detector.transport.base import AudioSource
 class MyAudioSource(AudioSource):
     timed = False  # True if it plays a recording from its start, so flags can show a time
     live = True  # the audio is happening now: stopping it still transcribes what was heard
+    # and what rest() returns, if chunks() was holding part of a chunk
 
     def __init__(self, chunk_seconds: int = 5, sample_rate: int = 16000):
         self._chunk_seconds = chunk_seconds

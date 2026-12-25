@@ -13,7 +13,7 @@ from fallacy_detector.core.fallacies import FallacyResult
 from fallacy_detector.core.pieces import Pieces
 from fallacy_detector.core.speakers import summarize, summary_lines
 from fallacy_detector.core.transcript import Cue, Transcript
-from fallacy_detector.transport.base import AudioSource
+from fallacy_detector.transport.base import AudioSource, SourceError
 
 # Batch mode on a live source: short enough that little is left to transcribe when it is stopped.
 LIVE_PIECE_SECONDS = 60.0
@@ -105,7 +105,8 @@ class Pipeline:
             _err("\nStopped." + (f" {waiting} chunk(s) not checked yet." if waiting else ""))
             return self._end(waiting == 0)
         except BaseException as e:
-            _err(f"\nrun() exited with {type(e).__name__}: {e}")
+            if not isinstance(e, SourceError):  # the command says it
+                _err(f"\nrun() exited with {type(e).__name__}: {e}")
             self._end(False)
             raise
         _err("\nStream ended.")
@@ -232,8 +233,9 @@ class Pipeline:
                 errors.append(f"not transcribed: {_clock(begins)} to {_clock(ends)} of the audio: {e or type(e).__name__}")
             unfinished = None
 
+        chunks = self._source.chunks()
         try:
-            for chunk in self._source.chunks():
+            for chunk in chunks:
                 for piece in pieces.add(chunk):
                     transcribe(*piece)
             if rest := pieces.rest():
@@ -244,10 +246,14 @@ class Pipeline:
                 return True
         # A live source can't be heard again, so finish what it already gave.
         try:
+            if close := getattr(chunks, "close", None):  # stop listening
+                close()
             if unfinished:
                 first, audio, before = unfinished
                 del cues[before:]
                 transcribe(first, audio)
+            for piece in pieces.add(self._source.rest()):
+                transcribe(*piece)
             if rest := pieces.rest():
                 transcribe(*rest)
         except KeyboardInterrupt:  # stopped again: go on with what there is

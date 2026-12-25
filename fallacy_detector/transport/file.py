@@ -3,6 +3,7 @@ import av
 import numpy as np
 
 from fallacy_detector.transport.base import AudioSource
+from fallacy_detector.transport.open_audio import open_audio
 
 
 class FileAudioSource(AudioSource):
@@ -14,7 +15,7 @@ class FileAudioSource(AudioSource):
         self._sample_rate = sample_rate
 
     def chunks(self) -> Iterator[np.ndarray]:
-        container = av.open(self._path)
+        container = open_audio(self._path, self._path)
         resampler = av.AudioResampler(format="fltp", layout="mono", rate=self._sample_rate)
 
         buf: list[np.ndarray] = []
