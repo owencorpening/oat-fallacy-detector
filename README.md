@@ -79,6 +79,12 @@ By default the whole recording is transcribed first, then checked. (`--realtime`
 
 **For scripts, use `--format json`:** one object with the flags and whether the check was complete, or one object per line with `--realtime`. [docs/output.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md) describes both formats, how exact the times are, and what the reasons cost.
 
+**To share a result, add `--html report.html`:** one web page with the source, date, model, every flag and the transcript with the flagged passages marked. It opens offline, loads nothing and sends nothing; to get a PDF, open it in a browser and print to PDF. If part of the check failed, the page says so at the top. It won't overwrite a file unless you add `--force`, and it doesn't work with `--realtime`. The page holds the whole transcript, so check that you may share it.
+
+```bash
+fallacy-detector --source text --file debate.srt --html report.html
+```
+
 **Long transcripts take more requests.** The transcript is sent in parts of up to 6,000 characters, one request each, split at sentence ends. An hour of speech (about 51,000 characters) is roughly 9 to 14 requests instead of one. Every request repeats the instructions, and later ones include 600 characters of earlier text, which adds about 900 input tokens per part. At Claude Haiku 4.5's list price ($1 per million input tokens, $5 per million output) that hour costs an estimated 2 to 3 cents for input, up from about 1.5, plus the answers: at most 2 cents per part (4,096 tokens), usually far less. These are estimates at 4 characters per token, not measured bills.
 
 **Recordings are transcribed in long pieces.** Without `--realtime`, audio goes to Whisper in pieces of up to 10 minutes, cut at a pause, because 15-second pieces cut words off. On a test speech that took the errors of the local `tiny` model from 22 to 15 in 583 words. An hour of audio is about 8 Groq requests instead of 240, for the same price (billed by length, $0.04 an hour on 2026-12-24). A microphone, phone or stream goes by the minute. Details: [docs/config.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md#how-audio-is-sent).

@@ -2,6 +2,7 @@ import collections
 import json
 import sys
 import threading
+from collections.abc import Callable
 from dataclasses import replace
 from typing import TextIO
 
@@ -41,6 +42,7 @@ class Pipeline:
     """Prints flags to stdout as text or, if ``json_out`` is given, writes JSON there instead.
 
     JSON is one object per batch run, or one per line in realtime. docs/output.md describes it.
+    ``on_result`` is given a batch run's result, finished or not, as the data core/report.py takes.
     """
 
     def __init__(
@@ -51,12 +53,14 @@ class Pipeline:
         context_window: int = 3,
         sample_rate: int = 16000,
         json_out: TextIO | None = None,
+        on_result: Callable[[dict], None] | None = None,
     ):
         self._source = source
         self._stt = stt
         self._llm = llm
         self._sample_rate = sample_rate
         self._json_out = json_out
+        self._on_result = on_result
         self._context: collections.deque[str] = collections.deque(maxlen=context_window)
         self._seen: collections.deque[tuple] = collections.deque(maxlen=10)
         self._stop = threading.Event()
@@ -174,7 +178,7 @@ class Pipeline:
             if self._transcribe(cues, errors):
                 warnings.append("stopped early: only what was heard until then was checked")
         except Exception as e:
-            self._report([], warnings, [f"transcription failed: {e}"])
+            self._report([], warnings, [f"transcription failed: {e}"], self._as_transcript(cues))
             raise
         finally:
             stop.set()
@@ -190,8 +194,10 @@ class Pipeline:
             self._report([], [*warnings, "no speech detected"], [])
             return True
 
-        text = " ".join(cue.text for cue in cues)
-        return self.run_text(Transcript(text, cues, getattr(self._source, "video_url", None)), warnings, errors)
+        return self.run_text(self._as_transcript(cues), warnings, errors)
+
+    def _as_transcript(self, cues: list[Cue]) -> Transcript:
+        return Transcript(" ".join(cue.text for cue in cues), cues, getattr(self._source, "video_url", None))
 
     def _transcribe(self, cues: list[Cue], errors: list[str]) -> bool:
         """Fill cues from the whole source, in long pieces cut at pauses. True if the user stopped it.
@@ -246,13 +252,22 @@ class Pipeline:
             pass
         return True
 
-    def _report(self, results: list[FallacyResult], warnings: list[str], errors: list[str]) -> None:
+    def _report(
+        self, results: list[FallacyResult], warnings: list[str], errors: list[str], transcript: Transcript | None = None
+    ) -> None:
+        data = {"complete": not errors, "flags": [r.as_dict() for r in results], "warnings": warnings, "errors": errors}
         if self._json_out:
-            self._write_json({"complete": not errors, "flags": [r.as_dict() for r in results],
-                              "warnings": warnings, "errors": errors})
-            return
-        for result in results:
-            print("\n".join([str(result), *result.details()]), flush=True)
+            self._write_json(data)
+        else:
+            for result in results:
+                print("\n".join([str(result), *result.details()]), flush=True)
+        if self._on_result:
+            transcript = transcript or self._as_transcript([])
+            for result, flag in zip(results, data["flags"]):
+                if result.position is not None and result.end is not None:
+                    flag["span"] = [result.position, result.end]
+            self._on_result({**data, "video_url": transcript.video_url, "transcript": [
+                {"text": cue.text, **({} if cue.start is None else {"start": cue.start})} for cue in transcript.cues]})
 
     def run_text(
         self, transcript: Transcript, warnings: list[str] | None = None, errors: list[str] | None = None
@@ -272,7 +287,7 @@ class Pipeline:
             stop2.set()
             t2.join()
             message = "stopped before the check finished" if isinstance(e, KeyboardInterrupt) else str(e)
-            self._report([], warnings, [*errors, message or type(e).__name__])
+            self._report([], warnings, [*errors, message or type(e).__name__], transcript)
             if not isinstance(e, Exception):
                 raise
             _err(f"Error: {e}")
@@ -292,7 +307,7 @@ class Pipeline:
                 results.append(result)
         warned = [_describe(problem, batch.parts) for problem in batch.warnings]
         failed = [f"not checked: {_describe(problem, batch.parts)}" for problem in batch.failed]
-        self._report(results, warnings + warned, errors + failed)
+        self._report(results, warnings + warned, errors + failed, transcript)
 
         for message in warned:
             _err(f"Warning: {message}")

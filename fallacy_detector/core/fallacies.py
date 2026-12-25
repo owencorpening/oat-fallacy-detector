@@ -17,6 +17,7 @@ class FallacyResult:
     start: float | None = None  # seconds into the recording; None if the source has no times
     link: str | None = None  # opens the video at that time
     position: int | None = field(default=None, compare=False, repr=False)  # offset in the checked text
+    end: int | None = field(default=None, compare=False, repr=False)  # where the quote ends in it
 
     def __str__(self) -> str:
         """The line scripts match. details() has the rest."""

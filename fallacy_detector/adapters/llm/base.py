@@ -42,6 +42,12 @@ class BatchResult:
 
 
 class LLMAdapter(ABC):
+    _model: str | None = None  # its name, for the report
+
+    @property
+    def model(self) -> str | None:
+        return self._model
+
     @abstractmethod
     def classify(self, transcript: str, context: list[str]) -> FallacyResult | None:
         """Classify a single chunk for fallacies (realtime mode)."""
