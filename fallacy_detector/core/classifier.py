@@ -231,6 +231,7 @@ def to_flags(
             _one_line(phrase),
             reason=_one_line(entry.get("why") or entry.get("reason"))[:REASON_CHARS],
             position=span[0],
+            end=span[1],
         )))
     return flags, unlocated
 

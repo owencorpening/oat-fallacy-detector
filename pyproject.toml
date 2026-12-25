@@ -56,6 +56,7 @@ include = ["fallacy_detector*"]
 
 [tool.setuptools.package-data]
 fallacy_detector = ["default_config.yaml"]
+"fallacy_detector.core" = ["watch.js"]
 "fallacy_detector.transport.phone_client" = ["client.html"]
 
 [tool.pytest.ini_options]

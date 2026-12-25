@@ -42,6 +42,7 @@ def fetch_captions(url: str, log: Callable[[str], None]) -> tuple[str, Transcrip
             try:
                 transcript = parse_transcript(_download(ydl, track["url"]), captions=True)
                 transcript.video_url = watch_url(info)
+                transcript.title = info.get("title")
                 return kind, transcript
             except (OSError, yt_dlp.utils.YoutubeDLError, TranscriptError) as e:
                 log(f"Couldn't use the {kind} captions: {e}")
@@ -85,3 +86,4 @@ class YouTubeAudioSource(StreamURLAudioSource):
         self.live = bool(info.get("is_live"))
         self.timed = not self.live  # a live stream starts at "now", not at 0:00
         self.video_url = watch_url(info)
+        self.title = info.get("title")
