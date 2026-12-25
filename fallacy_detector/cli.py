@@ -3,7 +3,9 @@ import argparse
 import contextlib
 import os
 import sys
+from datetime import datetime
 from importlib import resources
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -133,6 +135,51 @@ def read_youtube_captions(url: str | None):
     return transcript
 
 
+def check_report_path(args) -> None:
+    """Exit 1 now, before anything is paid for, if the report can't go where it was asked to."""
+    path = args.html
+    if args.realtime:
+        _usage_error("--html needs the whole result, so it doesn't work with --realtime")
+    if not path or os.path.isdir(path):
+        _usage_error(f"--html needs a file name, not {path!r}")
+    if not os.path.isdir(os.path.dirname(path) or "."):
+        _usage_error(f"can't write {path}: there is no such folder")
+    if os.path.exists(path):
+        if args.file and os.path.exists(args.file) and os.path.samefile(path, args.file):
+            _usage_error("--html would overwrite the file being checked")
+        if not args.force:
+            _usage_error(f"{path} already exists (--force overwrites it)")
+
+
+def describe_source(args) -> str:
+    """What the report calls the source. It is made to be shared, so no folders, passwords or access tokens."""
+    if args.source in ("file", "text"):
+        return "standard input" if args.file == "-" else os.path.basename(args.file or "")
+    if args.source == "youtube":
+        return args.url or ""
+    if args.source == "stream":
+        try:
+            address = urlsplit(args.url or "")
+            return f"{address.scheme}://{address.netloc.rpartition('@')[2]}{address.path}"
+        except ValueError:
+            return "stream"
+    return {"mic": "microphone"}.get(args.source, args.source)
+
+
+def write_report(path: str, data: dict, force: bool) -> bool:
+    """False, with a message on stderr, if it can't be written."""
+    from fallacy_detector.core.report import build_report
+
+    try:
+        with open(path, "w" if force else "x", encoding="utf-8", errors="replace") as f:
+            f.write(build_report(data))
+    except OSError as e:
+        print(f"Error: can't write the report to {path}: {e.strerror or e}", file=sys.stderr)
+        return False
+    print(f"Report written to {path}", file=sys.stderr)
+    return True
+
+
 def build_source(args, pipeline_cfg: dict):
     sample_rate = pipeline_cfg.get("sample_rate", 16000)
     chunk_seconds = pipeline_cfg.get("chunk_seconds", 5)
@@ -189,9 +236,13 @@ def main() -> None:
     parser.add_argument("--llm", help="LLM profile to use, e.g. ollama or anthropic (overrides config default)")
     parser.add_argument("--stt", help="STT profile to use, e.g. whisper-local or groq (overrides config default)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="json writes one JSON object to stdout, or one per line with --realtime")
+    parser.add_argument("--html", metavar="FILE", help="Also write the result to FILE as one web page to share or print (not with --realtime)")
+    parser.add_argument("--force", action="store_true", help="Let --html overwrite an existing file")
     args = parser.parse_args()
     if args.realtime and args.source == "text":
         _usage_error("--realtime needs an audio source, not --source text")
+    if args.html is not None:
+        check_report_path(args)
 
     if args.format == "json":
         out = sys.stdout
@@ -228,6 +279,14 @@ def _run(args, json_out=None) -> None:
         stt = build_stt(stt_provider, stt_profile, sample_rate)
         source = build_source(args, pipeline_cfg)
 
+    written = True
+
+    def report(result: dict) -> None:
+        nonlocal written
+        about = {"source": describe_source(args), "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                 "model": f"{llm.model} ({llm_provider})" if llm.model else llm_provider}
+        written = write_report(args.html, {**about, **result}, args.force)
+
     from fallacy_detector.core.pipeline import Pipeline
     pipeline = Pipeline(
         source=source,
@@ -236,6 +295,7 @@ def _run(args, json_out=None) -> None:
         context_window=pipeline_cfg.get("context_window", 3),
         sample_rate=sample_rate,
         json_out=json_out,
+        on_result=report if args.html else None,
     )
 
     try:
@@ -246,6 +306,8 @@ def _run(args, json_out=None) -> None:
             if not pipeline.run():
                 sys.exit(1)
         elif not pipeline.run_batch():
+            sys.exit(1)
+        if not written:
             sys.exit(1)
     except KeyboardInterrupt:
         print("\nStopped before the check finished.", file=sys.stderr)

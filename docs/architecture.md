@@ -72,6 +72,7 @@ Ported from the web demo's Worker (`worker/src/analyze.js`):
 4. Drop unsupported fallacy names and quotes that aren't in the part, and report the same fallacy on overlapping text once.
 5. Look up each quote's start time from the caption or Whisper phrase it begins in.
 6. Print flags to stdout, as text or JSON; warnings, failed parts or `No fallacies found.` go to stderr.
+7. With `--html`, hand the same result, plus the transcript and where each quote is in it, to `core/report.py`, which returns the page.
 
 ## Data flow (`--realtime`)
 

@@ -53,6 +53,19 @@ An `error` line is a chunk that wasn't checked. The last line is always `end`; i
 there isn't one, the run was killed. Lines can be slightly out of order, because
 chunks are checked side by side.
 
+## A page to share
+
+`--html FILE` also writes the result to one HTML file; stdout is the same as without it, as text or JSON.
+
+- **What's in it:** the source, date and model, each flag with its quote, reason, confidence and time (a link for YouTube), and the transcript with each flagged passage marked and numbered.
+- **Failures:** if part of the recording or transcript wasn't checked, the page opens with a red "Incomplete" box naming the parts, and the exit status is 1 as usual. Warnings get their own box. A run you stop, or one that fails partway, still writes its page, marked incomplete.
+- **Private by design:** no scripts, no fonts or images from the network, no tracking. A file is shown by its name without the folders, and a stream's address without any password or `?` part. The whole transcript is in the page.
+- **PDF:** open it in a browser and use Print, Save as PDF.
+- **Existing files** are left alone unless you add `--force`. That and a missing folder are checked before the model is asked. If the page can't be written at the end, the flags are still printed and the exit status is 1.
+- **Not with `--realtime`**, which has no finished result to write.
+
+The page is built by `build_report` in `fallacy_detector/core/report.py` from plain data. It also takes a saved `--format json` result, but that has no transcript, source, date or model in it, so the page shows only the flags, warnings and errors.
+
 ## How exact the times are
 
 | Source | `start` is |
