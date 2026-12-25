@@ -258,7 +258,7 @@ def build_source(args, pipeline_cfg: dict):
         sys.exit(1)
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fallacy-detector", description="Real-time logical fallacy detector")
     parser.add_argument(
         "--config",
@@ -276,7 +276,11 @@ def main() -> None:
     parser.add_argument("--html", metavar="FILE", help="Also write the result to FILE as one web page to share or print (not with --realtime)")
     parser.add_argument("--watch", action="store_true", help="After the check, play the recording in the browser with the flags beside it (--source file or youtube)")
     parser.add_argument("--force", action="store_true", help="Let --html overwrite an existing file")
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
     if args.realtime and args.source == "text":
         _usage_error("--realtime needs an audio source, not --source text")
     if args.html is not None:
@@ -342,6 +346,7 @@ def _check(args, json_out) -> None:
         if args.html:
             written = write_report(args.html, shown, args.force)
 
+    from fallacy_detector.adapters.llm.base import SetupError
     from fallacy_detector.core.pipeline import Pipeline
     from fallacy_detector.transport.base import SourceError
     pipeline = Pipeline(
@@ -368,7 +373,7 @@ def _check(args, json_out) -> None:
     except KeyboardInterrupt:
         print("\nStopped before the check finished.", file=sys.stderr)
         sys.exit(130)
-    except SourceError:
+    except (SetupError, SourceError):
         raise
     except Exception as e:
         print(f"\nFatal error: {type(e).__name__}: {e}", file=sys.stderr)

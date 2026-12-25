@@ -8,13 +8,13 @@ Audio source → STT adapter → LLM adapter → stdout
   transport/      adapters/stt/ adapters/llm/
 ```
 
-With `--realtime`, the pipeline pulls fixed-length audio chunks from a source, transcribes each chunk, then asks the LLM to classify it. Each chunk is processed in its own thread so audio capture never stalls waiting for inference.
+By default the whole recording is transcribed, then checked ([batch mode](#batch-mode-the-default)). With `--realtime`, the pipeline pulls fixed-length audio chunks from a source and transcribes them one after another. Each transcript is then classified in its own thread, so the next chunk doesn't wait for the model.
 
 ## Components
 
 ### Transport layer (`fallacy_detector/transport/`)
 
-Audio sources implement `AudioSource.chunks()`, which yields `float32` 16 kHz mono NumPy arrays. Four sources ship out of the box:
+Audio sources implement `AudioSource.chunks()`, which yields `float32` 16 kHz mono NumPy arrays. Five sources ship out of the box:
 
 | Class | File | Description |
 |-------|------|-------------|
@@ -22,6 +22,7 @@ Audio sources implement `AudioSource.chunks()`, which yields `float32` 16 kHz mo
 | `FileAudioSource` | `fallacy_detector/transport/file.py` | Local audio file |
 | `StreamURLAudioSource` | `fallacy_detector/transport/stream_url.py` | HTTP audio stream |
 | `YouTubeAudioSource` | `fallacy_detector/transport/youtube.py` | YouTube URL via `yt-dlp` |
+| `PhoneClientAudioSource` | `fallacy_detector/transport/phone_client/__init__.py` | A phone's browser on the same network |
 
 Text skips this step and the STT adapter. `--source text` (a file or stdin) and YouTube captions (`fetch_captions()` in `youtube.py`) go through `core/transcript.py`, then straight to `Pipeline.run_text()`. YouTube falls back to the audio source when a video has no usable captions.
 
@@ -33,8 +34,9 @@ Text skips this step and the STT adapter. `--source text` (a file or stdin) and 
 
 | Adapter | Key dep | Notes |
 |---------|---------|-------|
-| `WhisperLocalAdapter` | `faster-whisper` | Runs on-device; default |
-| `OpenAIWhisperAdapter` | `openai` | Calls the Whisper API |
+| `GroqWhisperAdapter` | `groq` | Groq's hosted Whisper; default |
+| `WhisperLocalAdapter` | `faster-whisper` | Runs on-device |
+| `OpenAIWhisperAdapter` | none | A placeholder: stops with a message that it doesn't work yet |
 
 ### LLM adapters (`fallacy_detector/adapters/llm/`)
 
@@ -57,6 +59,9 @@ Text skips this step and the STT adapter. `--source text` (a file or stdin) and 
 | `transcript.py` | Reads plain text, `.srt` and `.vtt`; keeps each caption's start time |
 | `classifier.py` | Builds the LLM prompt; parses JSON response |
 | `fallacies.py` | `FallacyDefinition` list + `FallacyResult` dataclass |
+| `speakers.py` | Finds who is speaking, in transcripts that name them |
+| `report.py` | Builds the `--html` page |
+| `watch.py`, `watch.js` | Build the `--watch` page; `fallacy_detector/watch_server.py` serves it |
 
 ### Entry point (`fallacy_detector/cli.py`)
 
@@ -80,12 +85,14 @@ Ported from the web demo's Worker (`worker/src/analyze.js`):
 1. AudioSource.chunks()
       yields np.ndarray (float32, 16kHz, mono)
 
-2. Pipeline._process(chunk)  [in a daemon thread]
+2. Pipeline._heard()  [main thread]
       transcript = STTAdapter.transcribe(chunk)
+
+3. Pipeline._classify(transcript)  [in a daemon thread]
       result = LLMAdapter.classify(transcript, context_deque)
       context_deque.append(transcript)
 
-3. If result is not None:
+4. If result is not None:
       print it   →  "[STRAW MAN 0.87] \"quote\"", then its time, link and reason
       (or one JSON line with --format json: see output.md)
 ```
@@ -96,4 +103,4 @@ The pipeline keeps a rolling deque of the last N transcripts (`context_window` i
 
 ## Threading model
 
-`Pipeline.run()` starts a new daemon thread per chunk. The main thread stays blocked on `AudioSource.chunks()` (which is a blocking generator). Threads share `_context` but only the append operation is performed after the classify call, so interleaving is bounded and low-risk for the use case.
+`Pipeline.run()` starts a new daemon thread for each chunk that has speech in it. The main thread waits on `AudioSource.chunks()` (which is a blocking generator) and transcribes. Threads share `_context` but only the append operation is performed after the classify call, so interleaving is bounded and low-risk for the use case.

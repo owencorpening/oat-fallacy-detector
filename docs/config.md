@@ -7,6 +7,25 @@ start from a copy of it.
 
 `stt` and `llm` have the same layout: one section per provider, named after it,
 and `default:` says which one is used. `--stt` and `--llm` pick another for one run.
+If your file has no `default:`, or leaves the whole section out, you get
+`whisper-local` and `ollama`, the two that need no key.
+
+## Command-line options
+
+| Option | Default | What it does |
+| ------ | ------- | ------------ |
+| `--source` | `mic` | `file` `text` `stream` `youtube` `mic` `phone` |
+| `--file` | | The audio file (`--source file`) or transcript (`--source text`; `-` for stdin) |
+| `--url` | | The address, for `--source stream` or `youtube` |
+| `--audio` | off | With `--source youtube`, transcribe the audio even if there are captions |
+| `--realtime` | off | Check each chunk as it arrives, not the whole recording at the end |
+| `--llm` | from the config | Which `llm` section to use |
+| `--stt` | from the config | Which `stt` section to use |
+| `--config` | `./config.yaml`, else the packaged one | Which config file to read |
+| `--format` | `text` | `text` `json`. [The JSON](output.md) |
+| `--html` | | Also write the result to this file as a web page |
+| `--force` | off | Let `--html` overwrite a file |
+| `--watch` | off | Afterwards, play the recording with the flags beside it |
 
 ## `stt` — Speech-to-text
 
@@ -107,7 +126,7 @@ pipeline:
 
 | Key | Default | Description |
 | --- | ------- | ----------- |
-| `chunk_seconds` | `15` | With `--realtime`, the length of each audio chunk fed to STT (5 if left out of your own file). Without it, see [How audio is sent](#how-audio-is-sent) |
+| `chunk_seconds` | `15` | With `--realtime`, the length of each audio chunk fed to STT (`5` if left out of your own file). Without it, see [How audio is sent](#how-audio-is-sent) |
 | `context_window` | `3` | Number of previous transcripts included in the LLM prompt |
 | `sample_rate` | `16000` | Audio sample rate in Hz. Whisper expects 16000. |
 

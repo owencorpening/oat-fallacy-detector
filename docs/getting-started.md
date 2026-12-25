@@ -58,17 +58,24 @@ Add both to your shell profile (`~/.bashrc`, `~/.zshrc`) to avoid re-entering th
 fallacy-detector
 ```
 
-The tool starts listening on your default microphone. Speak a sentence — try something like:
+The tool starts listening on your default microphone. Speak a sentence — try something like this — then press `Ctrl+C`:
 
 > "If you don't support this policy, you clearly don't care about the country."
 
-After a few seconds you should see:
+It transcribes what it heard, checks it, and prints something like:
 
 ```
-[FALSE DICHOTOMY 0.89] "if you don't support this policy, you clearly don't care about the country"
+[FALSE DICHOTOMY 0.89] "If you don't support this policy, you clearly don't care about the country."
+  why: It allows only two positions: support the policy or not care.
 ```
 
-`Ctrl+C` to stop. Without `--realtime`, a clean recording ends with `No fallacies found.` on stderr; with it, nothing is printed for clean audio.
+If it finds nothing it says `No fallacies found.`
+
+To get flags while you are still talking, use `--realtime`. It checks 15 seconds at a time, prints nothing for clean audio, and stops at `Ctrl+C`:
+
+```bash
+fallacy-detector --realtime
+```
 
 ## Test with a file instead
 
@@ -102,17 +109,16 @@ fallacy-detector --source text --file debate.txt
 
 **`Error: not checked: part 2 of 9 …`** — that part of the transcript got no usable answer, so it may contain fallacies that aren't listed. The message gives the reason; the exit status is 1. Run it again, or check your API key and credit if every part failed.
 
-**No flags** — `No fallacies found.` means the whole transcript was checked. If you expected some, the transcription may have missed them. Try speaking more clearly, or lower the Whisper model size check (`tiny` sometimes misses quieter speech — try `base` in `config.yaml`).
+**No flags** — `No fallacies found.` means the whole transcript was checked. If you expected some, the transcription may have missed words. Try speaking more clearly. With `--stt whisper-local`, try a bigger model: `tiny` sometimes misses quieter speech, so set `model_size: base` in `config.yaml`.
 
-**`sounddevice` error on startup** — your system may need `portaudio`:
+**`can't use the microphone: PortAudio library not found`** — on Linux, install it:
 ```bash
-sudo apt install libportaudio2     # Ubuntu/Debian
-brew install portaudio             # macOS
+sudo apt install libportaudio2
 ```
 
-**Slow first response** — the Whisper model loads into memory on the first chunk. Subsequent chunks are faster.
+**Slow start with `--stt whisper-local`** — the Whisper model is loaded into memory first, and downloaded the first time.
 
-**API key error** — confirm both variables are exported in the current shell session: `echo $GROQ_API_KEY $ANTHROPIC_API_KEY`.
+**`environment variable … is not set`** — export that key in the shell you are using. Only the providers in use need one.
 
 ## Next steps
 

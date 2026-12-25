@@ -19,4 +19,5 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 - Sound louder than full scale is clipped before it goes to Groq. It used to turn into noise.
 - README: a comparison with other tools, and a standard badge row. (#22, #23, #24)
 - An accuracy test that counts false alarms as well as fallacies found, for any model, and first results for a small local one: [docs/accuracy.md](docs/accuracy.md). (#30)
+- The guide to adding your own model, speech service or audio source is rewritten and its examples run as tests. It says what to do when there is no answer, so a failure never looks like "no fallacies". The config reference lists every command-line option.
 - The source package no longer includes the tests. (`bin/release`)
