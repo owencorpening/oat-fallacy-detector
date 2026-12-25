@@ -70,7 +70,7 @@ Ported from the web demo's Worker (`worker/src/analyze.js`):
 2. Ask the model about each part in turn, with the 600 characters before it as context.
 3. Parse each reply, allowing code fences, surrounding text and a cut-off end. Only a real empty array counts as "no fallacies"; anything else unreadable marks the part as failed.
 4. Drop unsupported fallacy names and quotes that aren't in the part, and report the same fallacy on overlapping text once.
-5. Look up each quote's start time from the caption or Whisper phrase it begins in.
+5. Look up each quote's start time from the caption or Whisper phrase it begins in, and its speaker if the transcript names them (`core/speakers.py`).
 6. Print flags to stdout, as text or JSON; warnings, failed parts or `No fallacies found.` go to stderr.
 7. With `--html`, hand the same result, plus the transcript and where each quote is in it, to `core/report.py`, which returns the page.
 
