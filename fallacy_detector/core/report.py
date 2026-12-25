@@ -7,6 +7,7 @@ report shows, so it needs no pipeline and no model:
     date        when, as text
     model       which model gave the flags
     video_url   a YouTube watch address
+    title       the video's title (core/watch.py)
     transcript  [{"start": seconds or absent, "text": "..."}], one character apart
     speakers    as in the JSON
     flags       as in the JSON, plus "span": [start, end] in the joined transcript

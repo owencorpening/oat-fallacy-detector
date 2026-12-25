@@ -151,6 +151,30 @@ def check_report_path(args) -> None:
             _usage_error(f"{path} already exists (--force overwrites it)")
 
 
+def check_watch(args) -> None:
+    """Exit 1 now, before anything is paid for, if there will be nothing to play."""
+    if args.realtime:
+        _usage_error("--watch needs the whole result, so it doesn't work with --realtime")
+    if args.source not in ("file", "youtube"):
+        _usage_error("--watch needs a recording to play: --source file or --source youtube")
+    if args.source == "file" and args.file and not os.path.isfile(args.file):
+        _usage_error(f"can't read {args.file}: there is no such file")
+
+
+def watch(args, data: dict) -> None:
+    """Show the result beside the recording until Ctrl+C."""
+    from fallacy_detector.core.watch import build_watch_page, content_policy, video_id
+    from fallacy_detector.watch_server import WatchServer, serve
+
+    path = os.path.abspath(args.file) if args.source == "file" else None
+    youtube = path is None and video_id(data.get("video_url")) is not None
+    try:
+        server = WatchServer(lambda media: build_watch_page(data, media), content_policy(youtube), path)
+    except OSError as e:
+        _usage_error(f"can't serve the page on this computer: {e.strerror or e}")
+    serve(server)
+
+
 def describe_source(args) -> str:
     """What the report calls the source. It is made to be shared, so no folders, passwords or access tokens."""
     if args.source in ("file", "text"):
@@ -237,12 +261,15 @@ def main() -> None:
     parser.add_argument("--stt", help="STT profile to use, e.g. whisper-local or groq (overrides config default)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="json writes one JSON object to stdout, or one per line with --realtime")
     parser.add_argument("--html", metavar="FILE", help="Also write the result to FILE as one web page to share or print (not with --realtime)")
+    parser.add_argument("--watch", action="store_true", help="After the check, play the recording in the browser with the flags beside it (--source file or youtube)")
     parser.add_argument("--force", action="store_true", help="Let --html overwrite an existing file")
     args = parser.parse_args()
     if args.realtime and args.source == "text":
         _usage_error("--realtime needs an audio source, not --source text")
     if args.html is not None:
         check_report_path(args)
+    if args.watch:
+        check_watch(args)
 
     if args.format == "json":
         out = sys.stdout
@@ -280,12 +307,15 @@ def _run(args, json_out=None) -> None:
         source = build_source(args, pipeline_cfg)
 
     written = True
+    shown: dict = {}  # the result, for --watch
 
     def report(result: dict) -> None:
-        nonlocal written
+        nonlocal written, shown
         about = {"source": describe_source(args), "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
                  "model": f"{llm.model} ({llm_provider})" if llm.model else llm_provider}
-        written = write_report(args.html, {**about, **result}, args.force)
+        shown = {**about, **result}
+        if args.html:
+            written = write_report(args.html, shown, args.force)
 
     from fallacy_detector.core.pipeline import Pipeline
     pipeline = Pipeline(
@@ -295,19 +325,19 @@ def _run(args, json_out=None) -> None:
         context_window=pipeline_cfg.get("context_window", 3),
         sample_rate=sample_rate,
         json_out=json_out,
-        on_result=report if args.html else None,
+        on_result=report if args.html or args.watch else None,
     )
 
     try:
         if text is not None:
-            if not pipeline.run_text(text):
-                sys.exit(1)
+            complete = pipeline.run_text(text)
         elif args.realtime:
-            if not pipeline.run():
-                sys.exit(1)
-        elif not pipeline.run_batch():
-            sys.exit(1)
-        if not written:
+            complete = pipeline.run()
+        else:
+            complete = pipeline.run_batch()
+        if args.watch and shown.get("transcript"):
+            watch(args, shown)
+        if not complete or not written:
             sys.exit(1)
     except KeyboardInterrupt:
         print("\nStopped before the check finished.", file=sys.stderr)

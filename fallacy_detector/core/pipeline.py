@@ -198,7 +198,8 @@ class Pipeline:
         return self.run_text(self._as_transcript(cues), warnings, errors)
 
     def _as_transcript(self, cues: list[Cue]) -> Transcript:
-        return Transcript(" ".join(cue.text for cue in cues), cues, getattr(self._source, "video_url", None))
+        return Transcript(" ".join(cue.text for cue in cues), cues,
+                          getattr(self._source, "video_url", None), getattr(self._source, "title", None))
 
     def _transcribe(self, cues: list[Cue], errors: list[str]) -> bool:
         """Fill cues from the whole source, in long pieces cut at pauses. True if the user stopped it.
@@ -272,7 +273,7 @@ class Pipeline:
             for result, flag in zip(results, data["flags"]):
                 if result.position is not None and result.end is not None:
                     flag["span"] = [result.position, result.end]
-            self._on_result({**data, "video_url": transcript.video_url, "transcript": [
+            self._on_result({**data, "video_url": transcript.video_url, "title": transcript.title, "transcript": [
                 {"text": cue.text, **({} if cue.start is None else {"start": cue.start})} for cue in transcript.cues]})
 
     def run_text(
