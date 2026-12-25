@@ -36,6 +36,7 @@ fallacy-detector/
     core/
       pipeline.py        # audio capture → STT → LLM → stdout
       fallacies.py       # FallacyDefinition, FallacyResult, top-10 definitions + examples
+      speakers.py        # who said what, from <v Name> tags or NAME: lines
       report.py          # one batch result as an HTML page (--html)
       transcript.py      # plain text, .srt and .vtt → one transcript
       classifier.py      # prompt builder + response parser

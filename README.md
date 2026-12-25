@@ -77,6 +77,8 @@ By default the whole recording is transcribed first, then checked. (`--realtime`
 - **Part of the recording couldn't be transcribed:** stderr gives the times that are missing, the rest is checked, and the exit status is 1. If the first piece fails, it stops there.
 - **Part of the transcript couldn't be checked** (failed request or unreadable reply): stderr names the part and its first words, flags from the other parts are still printed, and the exit status is 1.
 
+**Transcripts that name their speakers** (`<v Ann>` in a `.vtt`, or `ANN:` at the start of lines) get the speaker on each flag, and a summary of flags and words spoken per speaker. If it isn't clear who spoke, nobody is named. Recordings have no speaker names. [Details](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md#who-said-it).
+
 **For scripts, use `--format json`:** one object with the flags and whether the check was complete, or one object per line with `--realtime`. [docs/output.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md) describes both formats, how exact the times are, and what the reasons cost.
 
 **To share a result, add `--html report.html`:** one web page with the source, date, model, every flag and the transcript with the flagged passages marked. It opens offline, loads nothing and sends nothing; to get a PDF, open it in a browser and print to PDF. If part of the check failed, the page says so at the top. It won't overwrite a file unless you add `--force`, and it doesn't work with `--realtime`. The page holds the whole transcript, so check that you may share it.

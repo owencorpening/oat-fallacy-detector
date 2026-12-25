@@ -8,6 +8,7 @@ report shows, so it needs no pipeline and no model:
     model       which model gave the flags
     video_url   a YouTube watch address
     transcript  [{"start": seconds or absent, "text": "..."}], one character apart
+    speakers    as in the JSON
     flags       as in the JSON, plus "span": [start, end] in the joined transcript
 
 Everything except ``complete`` may be missing; anything but True there counts as incomplete.
@@ -16,6 +17,7 @@ from html import escape
 from itertools import pairwise
 
 from fallacy_detector.core.fallacies import clock
+from fallacy_detector.core.speakers import summary_lines
 
 PROJECT_URL = "https://github.com/owencorpening/oat-fallacy-detector"
 
@@ -48,6 +50,9 @@ dd { margin: 0; }
 .flags li { border-top: 1px solid var(--line); padding: 1rem 0; }
 .flags blockquote { margin: .4rem 0; font-size: 1.08rem; }
 .flags p { margin: .3rem 0 0; }
+table { border-collapse: collapse; margin: 0 0 .75rem; }
+th, td { text-align: left; padding: .35rem 1.25rem .35rem 0; border-bottom: 1px solid var(--line); }
+td { font-variant-numeric: tabular-nums; }
 .transcript p { margin: 0 0 1rem; }
 .time { color: var(--soft); font-size: .85rem; font-variant-numeric: tabular-nums; margin-right: .5rem; }
 mark { background: var(--mark); color: inherit; border-bottom: 2px solid var(--edge); padding: .05em 0; }
@@ -97,6 +102,7 @@ def build_report(data: dict) -> str:
 <main>
 {f'<h2>Flags</h2>{chr(10)}<ol class="flags">{chr(10)}{found}</ol>' if found else ""}
 {f'<h2>Transcript</h2>{chr(10)}<div class="transcript">{chr(10)}{transcript}</div>' if transcript else ""}
+{_speakers(data)}
 </main>
 <footer>Made with <a href="{PROJECT_URL}" rel="noreferrer">Fallacy Detector</a>.</footer>
 </body>
@@ -137,7 +143,25 @@ def _note(kind: str, title: str, text: str, items: list) -> str:
     return f'<div class="{kind}"><strong>{title}</strong>{text}{items}</div>\n'
 
 
+def _speakers(data: dict) -> str:
+    speakers = data.get("speakers") or []
+    flagged = [flag.get("speakers") or [] for flag in data.get("flags") or []]
+    notes = summary_lines(speakers, flagged, data.get("complete") is True and not data.get("errors"))[len(speakers):]
+    if not speakers:
+        return ""
+    rows = "".join(f"<tr><th scope=\"row\">{_text(row['name'])}</th><td>{row['flags']}</td><td>{row['words']:,}</td></tr>\n"
+                   for row in speakers)
+    return (f'<h2>By speaker</h2>\n<table>\n<tr><th scope="col">Speaker</th><th scope="col">Flags</th>'
+            f'<th scope="col">Words spoken</th></tr>\n{rows}</table>\n'
+            + "".join(f'<p class="soft">{_text(note.strip())}</p>\n' for note in notes))
+
+
 def _flag(number: int, flag: dict, placed: bool) -> str:
+    speakers = flag.get("speakers") or []
+    said = ""
+    if speakers:
+        who = " / ".join(map(str, speakers))
+        said = f'<p>{"Said by" if len(speakers) == 1 else "Runs across speakers:"} <strong>{_text(who)}</strong></p>\n'
     about = [f"confidence {float(flag.get('confidence') or 0):.2f}"]
     if flag.get("start") is not None:
         time, link = clock(flag["start"]), str(flag.get("link") or "")
@@ -147,7 +171,7 @@ def _flag(number: int, flag: dict, placed: bool) -> str:
     jump = f'<span class="jump"> · <a href="#passage-{number}">in the transcript</a></span>' if placed else ""
     reason = f"<p>{_text(flag['reason'])}</p>\n" if flag.get("reason") else ""
     return (f'<li id="flag-{number}">\n<h3>{number}. {_text(flag.get("fallacy"))}</h3>\n'
-            f'<blockquote dir="auto">“{_text(flag.get("quote"))}”</blockquote>\n{reason}'
+            f'<blockquote dir="auto">“{_text(flag.get("quote"))}”</blockquote>\n{said}{reason}'
             f'<p class="soft">{" · ".join(about)}{jump}</p>\n</li>\n')
 
 

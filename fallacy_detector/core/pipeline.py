@@ -11,6 +11,7 @@ from fallacy_detector.adapters.stt.base import STTAdapter
 from fallacy_detector.core.classifier import UnreadableReply
 from fallacy_detector.core.fallacies import FallacyResult
 from fallacy_detector.core.pieces import Pieces
+from fallacy_detector.core.speakers import summarize, summary_lines
 from fallacy_detector.core.transcript import Cue, Transcript
 from fallacy_detector.transport.base import AudioSource
 
@@ -255,14 +256,19 @@ class Pipeline:
     def _report(
         self, results: list[FallacyResult], warnings: list[str], errors: list[str], transcript: Transcript | None = None
     ) -> None:
-        data = {"complete": not errors, "flags": [r.as_dict() for r in results], "warnings": warnings, "errors": errors}
+        transcript = transcript or self._as_transcript([])
+        flagged = [r.speakers for r in results]
+        speakers = summarize(transcript.text, transcript.voices, flagged)
+        data = {"complete": not errors, "flags": [r.as_dict() for r in results], "speakers": speakers,
+                "warnings": warnings, "errors": errors}
         if self._json_out:
             self._write_json(data)
         else:
             for result in results:
                 print("\n".join([str(result), *result.details()]), flush=True)
+        if speakers:
+            _err("\n".join(["By speaker:", *summary_lines(speakers, flagged, not errors)]))
         if self._on_result:
-            transcript = transcript or self._as_transcript([])
             for result, flag in zip(results, data["flags"]):
                 if result.position is not None and result.end is not None:
                     flag["span"] = [result.position, result.end]
@@ -301,6 +307,8 @@ class Pipeline:
         for result in batch.results:
             if result.position is not None:
                 result = self._timed(result, transcript.time_at(result.position), transcript.video_url)
+                if result.end is not None:
+                    result = replace(result, speakers=transcript.speakers_of(result.position, result.end))
             key = (result.name, result.trigger_phrase.lower(), result.start)
             if key not in seen:
                 seen.add(key)

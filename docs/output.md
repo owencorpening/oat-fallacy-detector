@@ -7,12 +7,13 @@ Flags go to stdout; progress, warnings and errors go to stderr.
 ```
 [STRAW MAN 0.87] "so you're saying we should just ban everything"
   at 12:34  https://www.youtube.com/watch?v=VIDEO_ID&t=754s
+  said by: Ann
   why: Turns a call for tighter rules into a call for a total ban.
 ```
 
 The `[NAME 0.87] "quote"` line always comes first and always has this form, so
 `grep '^\['` gives one line per flag. The indented lines are there only when the
-time or the reason is known.
+time, the speaker or the reason is known.
 
 ## JSON
 
@@ -26,10 +27,15 @@ time or the reason is known.
       "fallacy": "Straw Man",
       "confidence": 0.87,
       "quote": "so you're saying we should just ban everything",
+      "speakers": ["Ann"],
       "reason": "Turns a call for tighter rules into a call for a total ban.",
       "start": 754.0,
       "link": "https://www.youtube.com/watch?v=VIDEO_ID&t=754s"
     }
+  ],
+  "speakers": [
+    {"name": "Ann", "flags": 1, "words": 412},
+    {"name": "Bob", "flags": 0, "words": 1630}
   ],
   "warnings": [],
   "errors": []
@@ -38,20 +44,51 @@ time or the reason is known.
 
 - **`complete`** is `false` if any part of the transcript wasn't checked. `errors` says which, and the exit status isn't 0. Check it before you treat an empty `flags` as a clean result.
 - **`warnings`** lists what was checked but may be missing something, such as a reply that was cut off.
+- **`speakers`** says who spoke. In a flag it is empty when that isn't clear, and has two or more names when the quote runs from one speaker into the next. At the top it is the summary described [below](#who-said-it), empty when the transcript names nobody.
 - **`start`** is in seconds. `reason`, `start` and `link` are left out when they aren't known.
 - If the command can't start (a missing key or file), stdout is empty, the message is on stderr and the exit status isn't 0.
 
 With `--realtime` there is one object per line, written as it happens:
 
 ```json
-{"type": "flag", "fallacy": "Straw Man", "confidence": 0.87, "quote": "...", "reason": "...", "start": 45.0}
+{"type": "flag", "fallacy": "Straw Man", "confidence": 0.87, "quote": "...", "speakers": [], "reason": "...", "start": 45.0}
 {"type": "error", "message": "HTTP 500 from ...", "start": 60.0}
 {"type": "end", "complete": false}
 ```
 
+`speakers` is always empty here: audio names nobody.
+
 An `error` line is a chunk that wasn't checked. The last line is always `end`; if
 there isn't one, the run was killed. Lines can be slightly out of order, because
 chunks are checked side by side.
+
+## Who said it
+
+If the transcript names its speakers, each flag says who was speaking, and a
+summary on stderr (in the JSON and the `--html` page too) gives each speaker's flags
+and words:
+
+```
+By speaker:
+  Ann  1 flag in 412 words
+  Bob  0 flags in 1,630 words
+  A flag is a model's judgement of one passage and can be wrong. These counts are not a score of anyone.
+```
+
+Names are read from:
+
+- **WebVTT voice tags** (`<v Ann>`). A tag names the speaker of its own caption only.
+- **`NAME:` at the start of lines** in `.txt`, `.srt` and `.vtt`: `ANN:`, `Dr. Smith:`, `Speaker 1:`, `[00:12] Ann:`, `**Ann:**`. At least two names must come back; in a short exchange one is enough, if at least half the lines have a name and every label looks like one. In plain text they must also head at least 30% of the lines, so an article with "The cost:" in it isn't read as a debate.
+
+A wrong name blames the wrong person, so when it isn't clear nobody is named:
+
+- "Note:", "Q:", a time such as 10:30, or a name in the middle of a line isn't a speaker.
+- After a label that may or may not be a name, nobody is named until the next clear one.
+- A quote that runs across speakers lists them all and counts for none of them. If part of it is by someone unknown, it names nobody.
+
+It can still be fooled, for example by a list that compares "Texas:" and "Ohio:" line
+by line. Names never change what the model is sent. Recordings name nobody:
+[speaker labels for audio](evaluations/speaker-labels.md) has been looked into, not built.
 
 ## A page to share
 

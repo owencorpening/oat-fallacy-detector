@@ -16,6 +16,7 @@ class FallacyResult:
     reason: str = ""  # one sentence; "" if the model gave none
     start: float | None = None  # seconds into the recording; None if the source has no times
     link: str | None = None  # opens the video at that time
+    speakers: list[str] = field(default_factory=list)  # who says the quote; [] if the transcript doesn't clearly say
     position: int | None = field(default=None, compare=False, repr=False)  # offset in the checked text
     end: int | None = field(default=None, compare=False, repr=False)  # where the quote ends in it
 
@@ -28,13 +29,17 @@ class FallacyResult:
         lines = []
         if self.start is not None:
             lines.append(f"  at {clock(self.start)}" + (f"  {self.link}" if self.link else ""))
+        if self.speakers:
+            lines.append(f"  said by: {self.speakers[0]}" if len(self.speakers) == 1
+                         else f"  runs across speakers: {' / '.join(self.speakers)}")
         if self.reason:
             lines.append(f"  why: {self.reason}")
         return lines
 
     def as_dict(self) -> dict:
-        """For JSON output. What isn't known is left out."""
-        found = {"fallacy": self.name, "confidence": self.confidence, "quote": self.trigger_phrase}
+        """For JSON output. What isn't known is left out, except speakers, which is then empty."""
+        found = {"fallacy": self.name, "confidence": self.confidence, "quote": self.trigger_phrase,
+                 "speakers": self.speakers}
         if self.reason:
             found["reason"] = self.reason
         if self.start is not None:

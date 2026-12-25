@@ -128,9 +128,9 @@ def test_json_batch(run):
     llm = LLM(entry("So you want to ban all cars", why=WHY))
     status, out, err = run(llm, *JSON, audio=Audio(HEARD, video_url=WATCH))
     assert status == 0 and out.count("\n") == 1 and "Transcribing" in err
-    assert json.loads(out) == {"complete": True, "warnings": [], "errors": [], "flags": [{
+    assert json.loads(out) == {"complete": True, "warnings": [], "errors": [], "speakers": [], "flags": [{
         "fallacy": "Straw Man", "confidence": 0.9, "quote": "So you want to ban all cars", "reason": WHY,
-        "start": 30.0, "link": f"{WATCH}&t=30s"}]}
+        "start": 30.0, "link": f"{WATCH}&t=30s", "speakers": []}]}
 
 
 def test_json_realtime_is_one_object_per_line(run):
@@ -141,11 +141,11 @@ def test_json_realtime_is_one_object_per_line(run):
 
 
 def test_json_without_flags_and_without_times(run):
-    assert json.loads(run(LLM(), *JSON, text="Fine.")[1]) == {"complete": True, "flags": [], "warnings": [], "errors": []}
+    assert json.loads(run(LLM(), *JSON, text="Fine.")[1]) == {"complete": True, "flags": [], "speakers": [], "warnings": [], "errors": []}
     flag, = json.loads(run(LLM(entry("ban all cars")), *JSON, text="You want to ban all cars.")[1])["flags"]
-    assert set(flag) == {"fallacy", "confidence", "quote"}
+    assert set(flag) == {"fallacy", "confidence", "quote", "speakers"}
     flag, = json.loads(run(LLM(entry("ban all cars")), *JSON, audio=Audio(HEARD, timed=False, video_url=WATCH))[1])["flags"]
-    assert set(flag) == {"fallacy", "confidence", "quote"}  # live: no recording to look it up in
+    assert set(flag) == {"fallacy", "confidence", "quote", "speakers"}  # live: no recording to look it up in
 
 
 @pytest.mark.parametrize("reply", ["Sorry, I can't.", NoAnswer("refused"), RuntimeError("connection refused")])

@@ -1,0 +1,57 @@
+{
+ "unnamed-plain": {
+  "text": "We should cut the budget.\nNote: this is only a draft.\n\nMeet at 10:30: be there. Look: a bird.",
+  "starts": [
+   null
+  ]
+ },
+ "unnamed-article": {
+  "text": "# Plan\n\n**The Fix:** pay more.\n\n**The Cost:** a lot.\n\nWords go here.\n\n**The Fix:** pay less.\n\n**The Cost:** little.",
+  "starts": [
+   null
+  ]
+ },
+ "unnamed-srt": {
+  "text": "We should cut the budget, - or lose everything.",
+  "starts": [
+   1.0,
+   64.0
+  ]
+ },
+ "unnamed-vtt": {
+  "text": "Fish & chips are are good.",
+  "starts": [
+   1.0,
+   4.25
+  ]
+ },
+ "unnamed-rolling": {
+  "text": "welcome to the debate",
+  "starts": [
+   0.08,
+   2.52
+  ]
+ },
+ "named-tags": {
+  "text": "Ann: Hello there.\nBob O'Hara: Hi [laughs] Ann: Yes.\nWho said this?",
+  "starts": [
+   1.0,
+   3.0,
+   5.0
+  ]
+ },
+ "named-lines": {
+  "text": "ANN: Hello.\n\nBOB: Hi. Note: this is fine.\nANN: Bye.",
+  "starts": [
+   null
+  ]
+ },
+ "named-srt": {
+  "text": "ANN: Hello.\nBOB: Hi there ANN: Bye. BOB: No.",
+  "starts": [
+   1.0,
+   2.0,
+   4.0
+  ]
+ }
+}
