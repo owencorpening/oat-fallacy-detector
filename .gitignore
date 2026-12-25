@@ -11,3 +11,7 @@ build/
 worker/node_modules/
 worker/.wrangler/
 .dev.vars
+
+# Accuracy test: MAFALDA is downloaded, and its text appears in replies
+accuracy/.cache/
+accuracy/results/mafalda-*
