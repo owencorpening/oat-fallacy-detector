@@ -8,6 +8,11 @@ stt:
     model: whisper-large-v3-turbo   # whisper-large-v3 | whisper-large-v3-turbo | distil-whisper-large-v3-en
     api_key: ${GROQ_API_KEY}
 
+  openai-whisper:   # or any server with the same transcription API: see docs/config.md
+    model: gpt-transcribe
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
+
 llm:
   default: anthropic
 

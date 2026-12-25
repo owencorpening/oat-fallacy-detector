@@ -70,10 +70,11 @@ def test_missing_portaudio_says_how_to_get_it(fails, fakes, monkeypatch):
     assert "PortAudio library not found" in err and "libportaudio2" in err
 
 
-def test_openai_speech_says_it_does_not_work_yet_and_asks_for_no_key(fails, monkeypatch):
+def test_openai_speech_needs_its_key_before_it_listens(fails, monkeypatch):
     monkeypatch.setattr(cli, "build_llm", lambda *a: FixedLLM(None))
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     err = fails("--stt", "openai-whisper", "--source", "mic")
-    assert "openai-whisper doesn't work yet; use groq or whisper-local" in err
+    assert err == "Error: environment variable OPENAI_API_KEY is not set\n"
 
 
 @pytest.mark.parametrize("option, words", [("--llm", "Unknown LLM provider: nope"), ("--stt", "Unknown STT provider: nope")])

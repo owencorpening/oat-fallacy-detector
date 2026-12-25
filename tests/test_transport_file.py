@@ -57,9 +57,9 @@ def test_sound_louder_than_full_scale_is_clipped_not_turned_over():
     import io
     import wave
 
-    from fallacy_detector.adapters.stt.groq_whisper import _to_wav_bytes
+    from fallacy_detector.adapters.stt.audio import to_wav_bytes
 
-    data = _to_wav_bytes(np.array([1.2, -1.2, 0.5], np.float32), 16000)
+    data = to_wav_bytes(np.array([1.2, -1.2, 0.5], np.float32), 16000)
     with wave.open(io.BytesIO(data)) as f:
         assert np.frombuffer(f.readframes(3), np.int16).tolist() == [32767, -32767, 16383]
 

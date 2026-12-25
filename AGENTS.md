@@ -32,7 +32,8 @@ fallacy-detector/
   fallacy_detector/      # the package (published to PyPI as fallacy-detector)
     adapters/
       llm/               # LLMAdapter base + anthropic_adapter, ollama_adapter, openai_adapter
-      stt/               # STTAdapter base + whisper_local, openai_whisper (stub)
+      stt/               # STTAdapter base + groq_whisper, whisper_local, openai_whisper
+      openai_server.py   # requests to OpenAI or a server like it, shared by both openai adapters
     core/
       pipeline.py        # audio capture → STT → LLM → stdout
       fallacies.py       # FallacyDefinition, FallacyResult, top-10 definitions + examples
@@ -87,7 +88,7 @@ Edit `fallacy_detector/core/fallacies.py` — the `FALLACIES` list drives both t
 
 ```yaml
 stt:
-  default: groq             # groq | whisper-local (openai-whisper is a stub)
+  default: groq             # groq | whisper-local | openai-whisper
   groq:
     api_key: ${GROQ_API_KEY}
 

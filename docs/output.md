@@ -108,7 +108,7 @@ The page is built by `build_report` in `fallacy_detector/core/report.py` from pl
 | Source | `start` is |
 | ------ | ---------- |
 | `.srt`, `.vtt`, YouTube captions | the start of the caption the quote begins in |
-| Audio file, YouTube audio | the start of the phrase the quote begins in, as Whisper timed it, usually a few seconds long. With `--realtime`, the start of the audio chunk, so up to `chunk_seconds` early (15 seconds by default) |
+| Audio file, YouTube audio | the start of the phrase the quote begins in, as Whisper timed it, usually a few seconds long. A speech model that gives no times, such as OpenAI's `gpt-transcribe`: the start of the piece, up to a minute early. With `--realtime`, the start of the audio chunk, so up to `chunk_seconds` early (15 seconds by default) |
 | Plain text | left out |
 | Microphone, phone, HTTP stream, live YouTube video | left out: there is no recording to look it up in |
 
