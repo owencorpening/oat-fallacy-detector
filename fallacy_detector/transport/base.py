@@ -9,6 +9,7 @@ class AudioSource(ABC):
     # True if the audio is happening now, so what was heard can't be read again.
     live = False
     video_url: str | None = None  # a YouTube watch address, for links to a moment
+    title: str | None = None  # the video's
 
     @abstractmethod
     def chunks(self) -> Iterator[np.ndarray]:

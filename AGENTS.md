@@ -38,9 +38,11 @@ fallacy-detector/
       fallacies.py       # FallacyDefinition, FallacyResult, top-10 definitions + examples
       speakers.py        # who said what, from <v Name> tags or NAME: lines
       report.py          # one batch result as an HTML page (--html)
+      watch.py, watch.js # the page that plays the recording with the flags beside it (--watch)
       transcript.py      # plain text, .srt and .vtt → one transcript
       classifier.py      # prompt builder + response parser
     transport/           # audio sources: mic, file, stream, YouTube, phone
+    watch_server.py      # serves that page and its recording on 127.0.0.1
     cli.py               # CLI entry point (the fallacy-detector command)
     default_config.yaml  # shipped config, used when there's no ./config.yaml
   config.yaml            # local config; keep default_config.yaml in step with it

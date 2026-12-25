@@ -129,3 +129,16 @@ tokens longer. At Claude Haiku 4.5's
 [list price](https://platform.claude.com/docs/en/about-claude/pricing) ($1 per
 million input tokens, $5 per million output, checked 2026-12-24) that is about
 half a cent for an hour of speech with 20 flags.
+
+## Watch with the flags
+
+`--watch` works with `--source youtube` and `--source file`, not with `--realtime`.
+stdout is the same as without it. After the check it opens a page in your browser and
+runs until Ctrl+C; the exit status is still the check's.
+
+- **Local files** are played from where they are, not copied or uploaded. If the browser can't play the format, the page says so and the list still works.
+- **YouTube** is contacted only after you press "Load the YouTube player". If the video can't play on other pages, the times in the list open it on YouTube.
+- **Private to this computer:** the server listens on 127.0.0.1, under an address nobody can guess, and serves only the page and that one file.
+- **Failed parts** are named at the top of the page.
+
+Why it needs a server, and YouTube's rules: [evaluations/video-page.md](evaluations/video-page.md).

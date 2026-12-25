@@ -87,6 +87,12 @@ By default the whole recording is transcribed first, then checked. (`--realtime`
 fallacy-detector --source text --file debate.srt --html report.html
 ```
 
+**To watch with the flags beside the video, add `--watch`** (with `--source youtube` or `--source file`). After the check, your browser opens a page with the player, a timeline and the list of flags. The current flag is highlighted, and clicking one jumps there. Ctrl+C stops it. The page is served to this computer only, and a local file is played from where it is. YouTube is contacted only when you press "Load the YouTube player". [Details](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md#watch-with-the-flags).
+
+```bash
+fallacy-detector --source youtube --url https://youtu.be/... --watch
+```
+
 **Long transcripts take more requests.** The transcript is sent in parts of up to 6,000 characters, one request each, split at sentence ends. An hour of speech (about 51,000 characters) is roughly 9 to 14 requests instead of one. Every request repeats the instructions, and later ones include 600 characters of earlier text, which adds about 900 input tokens per part. At Claude Haiku 4.5's list price ($1 per million input tokens, $5 per million output) that hour costs an estimated 2 to 3 cents for input, up from about 1.5, plus the answers: at most 2 cents per part (4,096 tokens), usually far less. These are estimates at 4 characters per token, not measured bills.
 
 **Recordings are transcribed in long pieces.** Without `--realtime`, audio goes to Whisper in pieces of up to 10 minutes, cut at a pause, because 15-second pieces cut words off. On a test speech that took the errors of the local `tiny` model from 22 to 15 in 583 words. An hour of audio is about 8 Groq requests instead of 240, for the same price (billed by length, $0.04 an hour on 2026-12-24). A microphone, phone or stream goes by the minute. Details: [docs/config.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md#how-audio-is-sent).

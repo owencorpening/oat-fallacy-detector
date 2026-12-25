@@ -35,6 +35,7 @@ class Transcript:
     text: str  # what the model sees
     cues: list[Cue] = field(default_factory=list)  # their texts, one character apart, make up text
     video_url: str | None = None  # a YouTube watch address, for links to a moment
+    title: str | None = None  # the video's
     voices: list[Voice] = field(default_factory=list)  # who speaks where; [] if the transcript doesn't clearly say
 
     def speakers_of(self, start: int, end: int) -> list[str]:
