@@ -39,6 +39,11 @@ stt:
   groq:
     model: whisper-large-v3-turbo
     api_key: ${GROQ_API_KEY}
+
+  openai-whisper:
+    model: gpt-transcribe
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
 ```
 
 | Provider | Key | If left out | Description |
@@ -46,8 +51,10 @@ stt:
 | `groq` | `model` | `whisper-large-v3-turbo` | Groq's hosted Whisper model |
 | | `api_key` | `${GROQ_API_KEY}` | Groq API key |
 | `whisper-local` | `model_size` | `tiny` | `tiny` `base` `small` `medium` `large`. Runs on your computer, no key |
-
-`openai-whisper` is a placeholder: choosing it stops with a message that says so.
+| `openai-whisper` | `model` | `gpt-transcribe` | OpenAI's speech model, $0.0045 a minute ([its prices](https://developers.openai.com/api/docs/pricing), read 2026-12-25) |
+| | `base_url` | `https://api.openai.com/v1` | OpenAI, or another server ([below](#speech-from-openai)) |
+| | `api_key` | `${OPENAI_API_KEY}` | Required for OpenAI itself |
+| | `timeout_seconds` | `120` | How long to wait for each piece |
 
 **Whisper model tradeoffs:**
 
@@ -60,6 +67,44 @@ stt:
 | `large` | slowest | best | ~10 GB |
 
 `tiny` works well for clear speech. Use `small` or `base` for noisy environments or accented speech.
+
+### Speech from OpenAI
+
+**Not yet run against the real OpenAI service**, only against a stand-in for it. To
+try it, take a recording of about a minute; `--llm openai` uses the same key:
+
+```bash
+export OPENAI_API_KEY=sk-...
+fallacy-detector --stt openai-whisper --llm openai --source file --file one-minute.mp3
+```
+
+A minute of speech is $0.0045 and the check of its text a small part of a cent, so
+the whole should cost less than one cent.
+
+| Model | Price a minute | Times |
+| --- | --- | --- |
+| `gpt-transcribe` | $0.0045 | none, so a flag shows the start of its piece, up to 1 minute early |
+| `whisper-1` | $0.006 | the start of each phrase. **OpenAI shuts it down on February 26, 2027** |
+
+`gpt-4o-transcribe` and `gpt-4o-mini-transcribe` shut down that day too. Prices, dates
+and the 25 MB upload limit are from OpenAI's [price list](https://developers.openai.com/api/docs/pricing)
+and [speech-to-text guide](https://developers.openai.com/api/docs/guides/speech-to-text),
+read 2026-12-25.
+
+**Another server** with the same API (`/v1/audio/transcriptions`) works too, such as one
+on your own computer:
+
+```yaml
+stt:
+  default: openai-whisper
+  openai-whisper:
+    model: whisper-small                # the name your server uses
+    base_url: http://localhost:8000/v1
+    timeout_seconds: 600                # a local model can be slow
+```
+
+A model with `whisper` in its name is asked for the time of each phrase. No key is
+sent unless you name one; `${OPENAI_API_KEY}` only ever goes to OpenAI.
 
 ## `llm` — Language model
 
@@ -169,6 +214,9 @@ in the middle of speech drop or invent words, so there are fewer of them:
 | ------ | ------ |
 | Audio file, YouTube audio | up to 10 minutes; a shorter recording goes out whole |
 | Microphone, phone, HTTP stream, live YouTube video | up to 1 minute, so little is left to do when you press Ctrl+C |
+
+With `openai-whisper` and a model that gives no times, such as `gpt-transcribe`,
+pieces are up to 1 minute from any source.
 
 Each piece ends at the quietest moment of its second half. Only audio with no
 pause at all can be cut inside a word. Nothing is dropped or sent twice.

@@ -53,13 +53,32 @@ def resolve_env(value: str) -> str:
     return value
 
 
+def _openai_server(cfg: dict) -> tuple[str, str | None]:
+    """The address and key in a profile for OpenAI, or for a server with the same API."""
+    from fallacy_detector.adapters.openai_server import OPENAI_URL, is_openai
+
+    base_url = cfg.get("base_url") or OPENAI_URL
+    api_key = cfg.get("api_key", OPENAI_KEY)
+    if api_key == OPENAI_KEY and not is_openai(base_url):
+        api_key = None  # the profile's default: never send an OpenAI key to another server
+    return base_url, resolve_env(api_key)
+
+
 def build_stt(provider: str, cfg: dict, sample_rate: int = 16000):
     if provider == "whisper-local":
         from fallacy_detector.adapters.stt.whisper_local import WhisperLocalAdapter
         return WhisperLocalAdapter(model_size=cfg.get("model_size", "tiny"))
     elif provider == "openai-whisper":
-        from fallacy_detector.adapters.stt.openai_whisper import OpenAIWhisperAdapter
-        return OpenAIWhisperAdapter()
+        from fallacy_detector.adapters.openai_server import TIMEOUT_SECONDS
+        from fallacy_detector.adapters.stt.openai_whisper import DEFAULT_MODEL, OpenAIWhisperAdapter
+        base_url, api_key = _openai_server(cfg)
+        return OpenAIWhisperAdapter(
+            api_key=api_key,
+            model=cfg.get("model", DEFAULT_MODEL),
+            base_url=base_url,
+            timeout_seconds=cfg.get("timeout_seconds", TIMEOUT_SECONDS),
+            sample_rate=sample_rate,
+        )
     elif provider == "groq":
         from fallacy_detector.adapters.stt.groq_whisper import GroqWhisperAdapter
         return GroqWhisperAdapter(
@@ -81,15 +100,11 @@ def build_llm(provider: str, cfg: dict):
         )
     elif provider == "openai":
         from fallacy_detector.adapters.llm.base import SetupError
-        from fallacy_detector.adapters.llm.openai_adapter import (
-            DEFAULT_MODEL, OPENAI_URL, TIMEOUT_SECONDS, OpenAIAdapter, is_openai)
-        base_url = cfg.get("base_url") or OPENAI_URL
-        api_key = cfg.get("api_key", OPENAI_KEY)
-        if api_key == OPENAI_KEY and not is_openai(base_url):
-            api_key = None  # the profile's default: never send an OpenAI key to another server
+        from fallacy_detector.adapters.llm.openai_adapter import DEFAULT_MODEL, TIMEOUT_SECONDS, OpenAIAdapter
+        base_url, api_key = _openai_server(cfg)
         try:
             return OpenAIAdapter(
-                api_key=resolve_env(api_key),
+                api_key=api_key,
                 model=cfg.get("model", DEFAULT_MODEL),
                 base_url=base_url,
                 reasoning_effort=cfg.get("reasoning_effort"),
@@ -297,12 +312,12 @@ def main() -> None:
 
 
 def _run(args, json_out=None) -> None:
-    from fallacy_detector.adapters.llm.base import SetupError
+    from fallacy_detector.adapters.llm.base import NoAnswer, SetupError
     from fallacy_detector.transport.base import SourceError
 
     try:
         _check(args, json_out)
-    except (SetupError, SourceError) as e:
+    except (SetupError, SourceError, NoAnswer) as e:
         _usage_error(str(e))
     except ModuleNotFoundError as e:
         _usage_error(f"this needs the Python package {e.name}, which isn't installed. Install fallacy-detector again, or that package")
@@ -346,7 +361,7 @@ def _check(args, json_out) -> None:
         if args.html:
             written = write_report(args.html, shown, args.force)
 
-    from fallacy_detector.adapters.llm.base import SetupError
+    from fallacy_detector.adapters.llm.base import NoAnswer, SetupError
     from fallacy_detector.core.pipeline import Pipeline
     from fallacy_detector.transport.base import SourceError
     pipeline = Pipeline(
@@ -373,7 +388,7 @@ def _check(args, json_out) -> None:
     except KeyboardInterrupt:
         print("\nStopped before the check finished.", file=sys.stderr)
         sys.exit(130)
-    except (SetupError, SourceError):
+    except (SetupError, SourceError, NoAnswer):
         raise
     except Exception as e:
         print(f"\nFatal error: {type(e).__name__}: {e}", file=sys.stderr)

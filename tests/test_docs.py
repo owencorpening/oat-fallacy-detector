@@ -293,6 +293,7 @@ class Settings(dict):
 @pytest.mark.parametrize("section, build, adapters", [
     ("stt", cli.build_stt, {
         "groq": "adapters.stt.groq_whisper.GroqWhisperAdapter",
+        "openai-whisper": "adapters.stt.openai_whisper.OpenAIWhisperAdapter",
         "whisper-local": "adapters.stt.whisper_local.WhisperLocalAdapter"}),
     ("llm", cli.build_llm, {
         "anthropic": "adapters.llm.anthropic_adapter.AnthropicAdapter",

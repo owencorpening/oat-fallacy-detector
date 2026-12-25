@@ -100,7 +100,7 @@ fallacy-detector --source youtube --url https://youtu.be/... --watch
 
 ## Configuration
 
-All options live in `config.yaml`. `fallacy-detector` reads `./config.yaml` if there is one in the current folder, otherwise the default config that ships with the package; `--config path/to/file.yaml` picks another. The defaults are `groq` for transcription (model `whisper-large-v3-turbo`) and `anthropic` for classification (model `claude-haiku-4-5-20251001`), so `ANTHROPIC_API_KEY` must be set, and `GROQ_API_KEY` too when there is audio to transcribe. Use `--stt whisper-local` or `--llm ollama` to run either step locally instead, or `--llm openai` with `OPENAI_API_KEY` set to use OpenAI.
+All options live in `config.yaml`. `fallacy-detector` reads `./config.yaml` if there is one in the current folder, otherwise the default config that ships with the package; `--config path/to/file.yaml` picks another. The defaults are `groq` for transcription (model `whisper-large-v3-turbo`) and `anthropic` for classification (model `claude-haiku-4-5-20251001`), so `ANTHROPIC_API_KEY` must be set, and `GROQ_API_KEY` too when there is audio to transcribe. Use `--stt whisper-local` or `--llm ollama` to run either step locally instead, or `--stt openai-whisper` and `--llm openai` with `OPENAI_API_KEY` set to use OpenAI.
 
 ```yaml
 stt:
@@ -112,6 +112,11 @@ stt:
   groq:
     model: whisper-large-v3-turbo   # whisper-large-v3 | whisper-large-v3-turbo | distil-whisper-large-v3-en
     api_key: ${GROQ_API_KEY}
+
+  openai-whisper:   # or any server with the same transcription API: see docs/config.md
+    model: gpt-transcribe
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
 
 llm:
   default: anthropic

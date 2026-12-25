@@ -36,7 +36,7 @@ Text skips this step and the STT adapter. `--source text` (a file or stdin) and 
 |---------|---------|-------|
 | `GroqWhisperAdapter` | `groq` | Groq's hosted Whisper; default |
 | `WhisperLocalAdapter` | `faster-whisper` | Runs on-device |
-| `OpenAIWhisperAdapter` | none | A placeholder: stops with a message that it doesn't work yet |
+| `OpenAIWhisperAdapter` | none | OpenAI's speech-to-text, or any server with its transcription API. Not yet run against the real service |
 
 ### LLM adapters (`fallacy_detector/adapters/llm/`)
 

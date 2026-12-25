@@ -12,6 +12,7 @@ import yaml
 from fallacy_detector import cli
 from fallacy_detector.adapters.llm import openai_adapter as oa
 from fallacy_detector.adapters.llm.base import SetupError
+from fallacy_detector.adapters.openai_server import endpoint, is_openai
 from tests.conftest import FixedSTT
 
 TEXT = "So Dana wants to ban cars from downtown. Dana doesn't even own a car."
@@ -256,7 +257,7 @@ def test_a_server_that_wants_a_key_says_so(command, server):
     ("http://x/v1/chat/completions", "http://x/v1/chat/completions"),
 ])
 def test_base_url(base_url, url):
-    assert oa.endpoint(base_url) == url
+    assert endpoint(base_url) == url
 
 
 @pytest.mark.parametrize("bad", ["localhost:8080", "", "file:///etc/passwd", "http://", "http://me:pw@host/v1", "http://[x", "http://h:99999"])
@@ -268,7 +269,7 @@ def test_bad_base_url(bad):
 @pytest.mark.parametrize("url, yes", [("https://api.openai.com/v1", True), ("https://eu.api.openai.com", True),
                                       ("https://openai.com.evil.example", False), ("http://notopenai.com", False)])
 def test_which_servers_are_openais(url, yes):
-    assert oa.is_openai(url) is yes
+    assert is_openai(url) is yes
 
 
 def test_shipped_config_has_the_profile_and_keeps_anthropic_as_default(monkeypatch):
