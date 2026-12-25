@@ -13,7 +13,7 @@ _BYTES_PER_SAMPLE = 2
 
 
 def _to_wav_bytes(audio: np.ndarray, sample_rate: int) -> bytes:
-    pcm = (audio * 32767).astype(np.int16)
+    pcm = (np.clip(audio, -1, 1) * 32767).astype(np.int16)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)

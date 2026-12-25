@@ -1,12 +1,16 @@
 # Requires audio hardware + sounddevice + PortAudio.
-import collections
+import contextlib
 import queue
 import sys
 from collections.abc import Iterator
 import numpy as np
-import sounddevice as sd
 
-from fallacy_detector.transport.base import AudioSource
+from fallacy_detector.transport.base import AudioSource, SourceError
+
+try:
+    import sounddevice as sd
+except OSError as e:  # the package is there, but not the system library it needs
+    raise SourceError(f"can't use the microphone: {e}. On Linux: sudo apt install libportaudio2") from None
 
 
 class MicrophoneAudioSource(AudioSource):
@@ -16,29 +20,37 @@ class MicrophoneAudioSource(AudioSource):
         self._chunk_size = int(chunk_seconds * sample_rate)
         self._sample_rate = sample_rate
         self._queue: queue.Queue[np.ndarray] = queue.Queue()
+        self._buf: list[np.ndarray] = []  # heard, and not yet given out by chunks()
+        self._lost = False
 
     def _callback(self, indata: np.ndarray, frames: int, time, status) -> None:
         self._queue.put(indata.copy())
+        if status and status.input_overflow and not self._lost:
+            self._lost = True
+            print("\nWarning: some audio from the microphone was lost (this computer couldn't keep up).", file=sys.stderr)
 
     def chunks(self) -> Iterator[np.ndarray]:
-        buf: list[np.ndarray] = []
-        buf_len = 0
-
-        with sd.InputStream(
-            samplerate=self._sample_rate,
-            channels=1,
-            dtype="float32",
-            callback=self._callback,
-            blocksize=1024,
-        ):
+        with contextlib.ExitStack() as stack:
+            try:
+                stack.enter_context(sd.InputStream(
+                    samplerate=self._sample_rate,
+                    channels=1,
+                    dtype="float32",
+                    callback=self._callback,
+                    blocksize=1024,
+                ))
+            except (sd.PortAudioError, ValueError) as e:  # ValueError: no such device
+                raise SourceError(f"can't use the microphone: {e}") from None
             print("Listening via microphone... (press Ctrl+C to stop)", file=sys.stderr)
             while True:
-                block = self._queue.get()
-                buf.append(block)
-                buf_len += len(block)
-
-                if buf_len >= self._chunk_size:
-                    audio = np.concatenate(buf).flatten()
-                    buf = []
-                    buf_len = 0
+                self._buf.append(self._queue.get())
+                if sum(map(len, self._buf)) >= self._chunk_size:
+                    audio = np.concatenate(self._buf).flatten()
+                    self._buf = []
                     yield audio
+
+    def rest(self) -> np.ndarray:
+        while not self._queue.empty():
+            self._buf.append(self._queue.get())
+        blocks, self._buf = self._buf, []
+        return np.concatenate(blocks).flatten() if blocks else np.empty(0, np.float32)

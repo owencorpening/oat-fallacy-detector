@@ -111,6 +111,9 @@ serverInput.value = (location.protocol !== 'file:')
 
 let audioCtx, sourceNode, processorNode, micStream;
 let buf = [], bufLen = 0, chunkSize = 0;
+let server = '';
+let sending = Promise.resolve(); // one upload at a time, so the audio arrives in order
+let problem = '';                // why some of it didn't arrive
 let recording = false;
 
 const btn    = document.getElementById('btn');
@@ -128,8 +131,10 @@ if (location.protocol === 'http:' &&
 btn.addEventListener('click', () => recording ? stop() : start());
 
 async function start() {
-  const server = serverInput.value.trim().replace(/\/$/, '');
-  chunkSize = Math.max(1, parseFloat(document.getElementById('chunk_secs').value)) * SAMPLE_RATE;
+  server = serverInput.value.trim().replace(/\/$/, '');
+  const secs = parseFloat(document.getElementById('chunk_secs').value) || 5;
+  chunkSize = Math.round(Math.min(60, Math.max(1, secs)) * SAMPLE_RATE);
+  problem = '';
 
   if (!navigator.mediaDevices?.getUserMedia) {
     setStatus('Microphone not available — HTTPS required on mobile.', 'error');
@@ -163,7 +168,7 @@ async function start() {
     while (bufLen >= chunkSize) {
       const chunk = assembleChunk(chunkSize);
       bufLen -= chunkSize;
-      sendChunk(server, chunk);
+      sendChunk(chunk);
     }
   };
 
@@ -182,19 +187,24 @@ async function stop() {
   sourceNode?.disconnect();
   micStream?.getTracks().forEach(t => t.stop());
   await audioCtx?.close();
+  if (bufLen) sendChunk(assembleChunk(bufLen)); // the end, shorter than a chunk
   buf = []; bufLen = 0;
 
   btn.textContent = 'Record';
   btn.classList.remove('recording');
 
-  const server = serverInput.value.trim().replace(/\/$/, '');
-  setStatus('Sending stop…');
+  btn.disabled = true;
+  setStatus('Sending the last of the audio…');
+  await sending;
   try {
-    await fetch(`${server}/stop`, { method: 'POST' });
-    setStatus('Done — analysis running on server.', 'ok');
+    const res = await fetch(`${server}/stop`, { method: 'POST' });
+    if (!res.ok) problem = refused(res);
+    if (problem) setStatus(problem, 'error');
+    else setStatus('Done — analysis running on server.', 'ok');
   } catch {
     setStatus('Stopped (server unreachable).', 'error');
   }
+  btn.disabled = false;
 }
 
 function assembleChunk(size) {
@@ -215,17 +225,28 @@ function assembleChunk(size) {
   return out;
 }
 
-async function sendChunk(server, float32) {
+function refused(res) {
+  return res.status === 410
+    ? 'The check has already started. Run the command again on the computer to record more.'
+    : `Some audio was refused: HTTP ${res.status}`;
+}
+
+function sendChunk(float32) {
+  sending = sending.then(() => upload(float32));
+}
+
+async function upload(float32) {
   try {
     const res = await fetch(`${server}/chunk`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: float32.buffer,
     });
-    if (!res.ok) setStatus(`Chunk rejected: HTTP ${res.status}`, 'error');
+    if (!res.ok) problem = refused(res);
   } catch {
-    setStatus('Send failed — is the server running?', 'error');
+    problem = 'Some audio could not be sent. Is the command still running on the computer?';
   }
+  if (problem) setStatus(problem, 'error');
 }
 
 function setStatus(msg, type = '') {

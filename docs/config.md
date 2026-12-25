@@ -28,7 +28,7 @@ stt:
 | | `api_key` | `${GROQ_API_KEY}` | Groq API key |
 | `whisper-local` | `model_size` | `tiny` | `tiny` `base` `small` `medium` `large`. Runs on your computer, no key |
 
-`openai-whisper` is a placeholder and doesn't work yet.
+`openai-whisper` is a placeholder: choosing it stops with a message that says so.
 
 **Whisper model tradeoffs:**
 
@@ -119,6 +119,28 @@ These matter with `--realtime`:
 - Longer `chunk_seconds` gives the LLM more context per call but increases end-to-end delay.
 - `context_window: 0` disables context; each chunk is classified in isolation.
 
+### The phone page
+
+`--source phone` serves a page that records on your phone and sends the sound to
+this computer. The address is printed when it starts. Press **Stop** on the page,
+or Ctrl+C on the computer, to check what was recorded.
+
+```yaml
+pipeline:
+  phone:
+    host: 0.0.0.0   # 127.0.0.1: this computer only
+    port: 8765
+```
+
+- **Who can reach it:** with `0.0.0.0`, any device on the same network, while the
+  command runs. There is no password: whoever opens the page can add sound or stop
+  the recording. They can't hear the recording or see the result. Use it on a
+  network you trust.
+- **Several phones** can send at once, but it is one recording: their sound is
+  joined in the order it arrives, and Stop on one stops them all.
+- **Browsers only allow the microphone over HTTPS** or on the computer itself. The
+  page says how to get round that.
+
 ### How audio is sent
 
 Without `--realtime`, `chunk_seconds` no longer decides what Whisper gets. Cuts
@@ -133,8 +155,9 @@ Each piece ends at the quietest moment of its second half. Only audio with no
 pause at all can be cut inside a word. Nothing is dropped or sent twice.
 
 **Ctrl+C** stops transcribing and checks what there is. A live source first
-finishes the audio it already sent; press Ctrl+C again to skip that. The
-microphone's last few seconds, less than `chunk_seconds`, are still lost.
+finishes the audio it already sent, to the last word; press Ctrl+C again to
+skip that. With `--realtime`, Ctrl+C stops at once and the last, unfinished
+chunk isn't checked.
 
 **Groq** takes uploads of up to 25 MB and bills at least 10 seconds a request
 ([its docs](https://console.groq.com/docs/speech-to-text), read 2026-12-24). A

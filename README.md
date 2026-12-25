@@ -63,6 +63,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | Transcript on stdin | `--source text --file -` | `pbpaste \| fallacy-detector --source text --file -` |
 | HTTP stream | `--source stream --url <url>` | `fallacy-detector --source stream --url http://...` |
 | YouTube | `--source youtube --url <url>` | `fallacy-detector --source youtube --url https://youtu.be/...` |
+| Phone on the same network | `--source phone` ([who can reach it](docs/config.md#the-phone-page)) | `fallacy-detector --source phone` |
 
 **Text needs no transcription key.** With `--source text`, only the classification provider's key is used, and with `--llm ollama` no key at all. Caption numbers, times and repeated lines are removed before the text is checked. A file with nothing to check is an error (exit status 1).
 

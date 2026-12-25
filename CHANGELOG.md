@@ -13,6 +13,10 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 - `--watch` plays the YouTube video, or the local video or audio file, in your browser after the check, with a timeline and the flags beside it. The page is served to your computer only, until Ctrl+C.
 - Transcripts that name their speakers: each flag says who was speaking, with a summary of flags and words per speaker. JSON has a new `speakers` field in each flag and at the top. If it isn't clear who spoke, nobody is named.
 - `--html report.html` also saves the result as one web page to share or print, with the flagged passages marked in the transcript. It opens offline and loads nothing. `--force` overwrites an existing file.
+- The phone page sends the end of the recording: before, anything after the last whole chunk was lost, so a short recording never arrived. Its audio stays in order, and broken or huge messages are refused.
+- Ctrl+C no longer loses the last seconds from the microphone, the phone or a stream (except with `--realtime`).
+- A missing package, microphone, file, stream or video, a port in use, or a config that can't be read gives one line that says so, not a traceback.
+- Sound louder than full scale is clipped before it goes to Groq. It used to turn into noise.
 - README: a comparison with other tools, and a standard badge row. (#22, #23, #24)
 - An accuracy test that counts false alarms as well as fallacies found, for any model, and first results for a small local one: [docs/accuracy.md](docs/accuracy.md). (#30)
 - The source package no longer includes the tests. (`bin/release`)

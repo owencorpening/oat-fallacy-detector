@@ -4,7 +4,15 @@ from urllib.parse import urljoin
 import yt_dlp
 
 from fallacy_detector.core.transcript import Transcript, TranscriptError, decode, parse_transcript
+from fallacy_detector.transport.base import SourceError
 from fallacy_detector.transport.stream_url import StreamURLAudioSource
+
+
+def _extract(ydl, url: str) -> dict:
+    try:
+        return ydl.extract_info(url, download=False)
+    except yt_dlp.utils.YoutubeDLError as e:
+        raise SourceError(f"can't get the video: {str(e).removeprefix('ERROR: ')}") from None
 
 
 def _audio_info(url: str) -> dict:
@@ -14,7 +22,7 @@ def _audio_info(url: str) -> dict:
         "no_warnings": True,
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
-        return ydl.extract_info(url, download=False)
+        return _extract(ydl, url)
 
 
 def watch_url(info: dict) -> str | None:
@@ -28,7 +36,7 @@ def fetch_captions(url: str, log: Callable[[str], None]) -> tuple[str, Transcrip
     """("manual" or "automatic", transcript) in the language spoken, or None if there is nothing usable."""
     opts = {"quiet": True, "no_warnings": True, "ignore_no_formats_error": True}
     with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=False)
+        info = _extract(ydl, url)
         if info.get("is_live"):  # its captions so far are not the whole transcript
             return None
         language = info.get("language")
