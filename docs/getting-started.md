@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Python 3.10+ and [pipx](https://pipx.pypa.io/) (or [uv](https://docs.astral.sh/uv/))
+- Python 3.10 to 3.14 and [pipx](https://pipx.pypa.io/) (or [uv](https://docs.astral.sh/uv/))
 - A [Groq API key](https://console.groq.com/keys) for transcription and an [Anthropic API key](https://console.anthropic.com/) for classification (the defaults)
 - A working microphone (for live input) or an audio file to test with
 
@@ -13,6 +13,8 @@ pipx install fallacy-detector
 ```
 
 or, with uv: `uv tool install fallacy-detector`
+
+**Not Python 3.15 yet** (checked 2026-12-26): a package this needs, `onnxruntime`, has no build for it, and the install stops with `Failed to build 'av'`. pipx from Homebrew uses 3.15. Name an older one: `uv tool install --python 3.14 fallacy-detector`, which downloads it if needed, or `pipx install --python python3.14 fallacy-detector`, if you have it.
 
 On Linux, live microphone input needs PortAudio: `sudo apt install libportaudio2` (macOS and Windows: nothing extra).
 
@@ -136,7 +138,7 @@ sudo apt install libportaudio2
 | | Linux | macOS | Windows |
 |---|---|---|---|
 | The tests, on Python | 3.10 to 3.14 | 3.10 and 3.14 | 3.10 and 3.14 |
-| Install with pipx, uv and pip, then `--help` | yes | yes | yes |
+| Install with pipx, uv and pip on Python 3.14, then `--help` | yes | yes | yes |
 | File names with spaces and accents, Windows text files, Ctrl+C | yes | yes | yes |
 | The microphone library | finds no sound system, and says so | loads | loads |
 | The phone page in a real Chrome | yes | no | no |

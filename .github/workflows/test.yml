@@ -102,7 +102,9 @@ jobs:
       - *microphone
       - *pytest
       - *newest-python
-      - *pipx
+      # Homebrew's pipx uses Python 3.15, and onnxruntime, which faster-whisper needs, has no build for it (2026-12-26).
+      - name: pipx install, with a supported Python
+        run: pipx install --python "$(command -v python3.14)" .
       - *run-it
       - *no-pipx
       - *uv
