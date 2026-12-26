@@ -1,4 +1,5 @@
 """The microphone, with a fake sounddevice. No device is opened and nothing is recorded."""
+import queue
 import sys
 import types
 
@@ -50,14 +51,15 @@ def mic(monkeypatch):
     monkeypatch.setattr(Stream, "opened", [])
     monkeypatch.setattr(Stream, "blocks", [np.arange(i * 400, (i + 1) * 400, dtype=np.float32) for i in range(6)])
     source = microphone.MicrophoneAudioSource(chunk_seconds=1, sample_rate=RATE)
-    get = source._queue.get
+    real = source._queue
+    assert type(real) is queue.SimpleQueue  # Queue crashes now and then when Ctrl+C arrives as a wait ends
 
     def ctrl_c_when_quiet(*args, **kwargs):
-        if source._queue.empty():
+        if real.empty():
             raise KeyboardInterrupt
-        return get(*args, **kwargs)
+        return real.get(*args, **kwargs)
 
-    monkeypatch.setattr(source._queue, "get", ctrl_c_when_quiet)
+    monkeypatch.setattr(source, "_queue", types.SimpleNamespace(get=ctrl_c_when_quiet, put=real.put, empty=real.empty))
     yield source
     sys.modules.pop("fallacy_detector.transport.microphone", None)
 

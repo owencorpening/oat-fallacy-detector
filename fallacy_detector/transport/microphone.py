@@ -23,7 +23,7 @@ class MicrophoneAudioSource(AudioSource):
     def __init__(self, chunk_seconds: float = 5.0, sample_rate: int = 16000):
         self._chunk_size = int(chunk_seconds * sample_rate)
         self._sample_rate = sample_rate
-        self._queue: queue.Queue[np.ndarray] = queue.Queue()
+        self._queue: queue.SimpleQueue[np.ndarray] = queue.SimpleQueue()  # not Queue: Ctrl+C as a wait ends can break its lock
         self._buf: list[np.ndarray] = []  # heard, and not yet given out by chunks()
         self._lost = False
 

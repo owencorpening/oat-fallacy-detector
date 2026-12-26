@@ -31,7 +31,7 @@ def _local_ip() -> str:
 class _Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"  # on Windows this would let two runs share a port, and lose audio
 
-    def __init__(self, address: tuple[str, int], audio: queue.Queue, sample_rate: int):
+    def __init__(self, address: tuple[str, int], audio: queue.SimpleQueue, sample_rate: int):
         super().__init__(address, _Handler)
         self.audio = audio
         self.page = _CLIENT_HTML.replace(_PAGE_RATE, b"const SAMPLE_RATE = %d;" % sample_rate)
@@ -121,7 +121,7 @@ class PhoneClientAudioSource(AudioSource):
     ):
         self._chunk_size = int(chunk_seconds * sample_rate)
         self._sample_rate = sample_rate
-        self._queue: queue.Queue = queue.Queue()
+        self._queue: queue.SimpleQueue = queue.SimpleQueue()  # not Queue: Ctrl+C as a wait ends can break its lock
 
         self._buf: list[np.ndarray] = []  # received, and not yet given out by chunks()
 

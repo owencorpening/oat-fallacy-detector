@@ -26,4 +26,5 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 - Windows: output sent to a file or another program is UTF-8, so accents and other alphabets survive. A letter the output can't show is replaced and no longer stops the program.
 - Windows: a second run with `--source phone` says that the port is in use. Before, both ran and the audio went to one of them. A stream that can't be reached says why, not "Error number -138".
 - The install steps say what to do if your Python is 3.15, which a package we need doesn't support yet. pipx from Homebrew uses it.
+- Ctrl+C with the microphone or the phone could now and then end in a traceback instead of the check. Fixed.
 - Linux: a computer with PortAudio but no sound system gives one line about the microphone, not a traceback.
