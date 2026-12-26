@@ -112,6 +112,16 @@ def test_lost_audio_is_reported_once(mic, monkeypatch, capsys):
     assert capsys.readouterr().err.count("some audio from the microphone was lost") == 1
 
 
+def test_a_computer_with_no_sound_system_is_a_plain_error(monkeypatch, tmp_path):
+    """The real library raises its own error while it is imported, as on a Linux server with PortAudio installed."""
+    (tmp_path / "sounddevice.py").write_text("class PortAudioError(Exception): pass\nraise PortAudioError('Error initializing PortAudio')\n")
+    monkeypatch.syspath_prepend(tmp_path)
+    for name in ("sounddevice", "fallacy_detector.transport.microphone"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    with pytest.raises(SourceError, match="can't use the microphone: Error initializing PortAudio"):
+        import fallacy_detector.transport.microphone  # noqa: F401
+
+
 def test_no_microphone_is_a_plain_error(mic, monkeypatch):
     monkeypatch.setattr(Stream, "broken", PortAudioError("Error querying device -1"))
     with pytest.raises(SourceError, match="can't use the microphone: Error querying device -1"):

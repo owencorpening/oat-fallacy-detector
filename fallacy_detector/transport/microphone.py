@@ -11,6 +11,10 @@ try:
     import sounddevice as sd
 except OSError as e:  # the package is there, but not the system library it needs
     raise SourceError(f"can't use the microphone: {e}. On Linux: sudo apt install libportaudio2") from None
+except ImportError:
+    raise
+except Exception as e:  # PortAudioError, which can't be imported: the library is there, but finds no sound system
+    raise SourceError(f"can't use the microphone: {e}") from None
 
 
 class MicrophoneAudioSource(AudioSource):
@@ -43,7 +47,10 @@ class MicrophoneAudioSource(AudioSource):
                 raise SourceError(f"can't use the microphone: {e}") from None
             print("Listening via microphone... (press Ctrl+C to stop)", file=sys.stderr)
             while True:
-                self._buf.append(self._queue.get())
+                try:
+                    self._buf.append(self._queue.get(timeout=0.5))  # Windows can't interrupt a wait without a timeout
+                except queue.Empty:
+                    continue
                 if sum(map(len, self._buf)) >= self._chunk_size:
                     audio = np.concatenate(self._buf).flatten()
                     self._buf = []

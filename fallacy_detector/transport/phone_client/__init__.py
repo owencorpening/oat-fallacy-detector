@@ -1,3 +1,4 @@
+import os
 import pathlib
 import queue
 import socket
@@ -28,6 +29,8 @@ def _local_ip() -> str:
 
 
 class _Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"  # on Windows this would let two runs share a port, and lose audio
+
     def __init__(self, address: tuple[str, int], audio: queue.Queue, sample_rate: int):
         super().__init__(address, _Handler)
         self.audio = audio

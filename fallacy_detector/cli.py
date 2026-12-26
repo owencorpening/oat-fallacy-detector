@@ -294,7 +294,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _set_up_output() -> None:
+    """Never fail on a letter the output can't show. In a terminal Windows shows them all; a file or a pipe
+    gets its old code page, which has few of them, so write UTF-8 there, as other systems do."""
+    for stream in (sys.stdout, sys.stderr):
+        if not hasattr(stream, "reconfigure"):
+            continue
+        if sys.platform == "win32" and not stream.isatty() and not os.environ.get("PYTHONIOENCODING"):
+            stream.reconfigure(encoding="utf-8")
+        if stream.errors == "strict":
+            stream.reconfigure(errors="replace")
+
+
 def main() -> None:
+    _set_up_output()
     args = build_parser().parse_args()
     if args.realtime and args.source == "text":
         _usage_error("--realtime needs an audio source, not --source text")

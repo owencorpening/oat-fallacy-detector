@@ -6,6 +6,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 
@@ -257,6 +258,8 @@ class Chrome:
 
 @pytest.fixture
 def page(tmp_path, request):
+    if sys.platform == "win32":
+        pytest.skip("this drives Chrome over file descriptors 3 and 4, which Windows can't hand to a program")
     if not CHROME:
         pytest.skip("no Chrome on this computer")
 
