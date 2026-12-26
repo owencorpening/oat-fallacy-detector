@@ -22,6 +22,13 @@ export ANTHROPIC_API_KEY=sk-ant-...        # classification (default: anthropic)
 fallacy-detector --help
 ```
 
+In Windows PowerShell, set the keys like this instead:
+
+```powershell
+$env:GROQ_API_KEY = "gsk_..."
+$env:ANTHROPIC_API_KEY = "sk-ant-..."
+```
+
 Or into an existing environment:
 
 ```bash
@@ -50,7 +57,7 @@ export GROQ_API_KEY=gsk_...
 export ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-Add both to your shell profile (`~/.bashrc`, `~/.zshrc`) to avoid re-entering them each session.
+Add both to your shell profile (`~/.bashrc`, `~/.zshrc`) to avoid re-entering them each session. On Windows, `setx GROQ_API_KEY "gsk_..."` keeps a key for every window you open afterwards.
 
 ## First run
 
@@ -116,9 +123,25 @@ fallacy-detector --source text --file debate.txt
 sudo apt install libportaudio2
 ```
 
+**`can't use the microphone: Error initializing PortAudio`** — PortAudio is there, but the computer has no sound system running, as on a server.
+
 **Slow start with `--stt whisper-local`** — the Whisper model is loaded into memory first, and downloaded the first time.
 
 **`environment variable … is not set`** — export that key in the shell you are using. Only the providers in use need one.
+
+## What is tested on each system
+
+[A workflow](../.github/workflows/test.yml) runs on every pull request, with no key and no model:
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| The tests, on Python | 3.10 to 3.14 | 3.10 and 3.14 | 3.10 and 3.14 |
+| Install with pipx, uv and pip, then `--help` | yes | yes | yes |
+| File names with spaces and accents, Windows text files, Ctrl+C | yes | yes | yes |
+| The microphone library | finds no sound system, and says so | loads | loads |
+| The phone page in a real Chrome | yes | no | no |
+
+**Nobody has tried a real microphone on macOS or Windows as part of this:** the workflow's computers have none. The same goes for `--watch` in a real browser there; a stand-in browser is opened instead. The commands were run from a copy of the code, not from PyPI.
 
 ## Next steps
 

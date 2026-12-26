@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [master, windows-mac-tests]
+    branches: [master]
   pull_request:
 
 # The oldest and the newest supported Python on each system, and on Linux those between.

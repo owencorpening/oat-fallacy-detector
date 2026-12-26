@@ -28,7 +28,7 @@ pipx install fallacy-detector
 
 or, with uv: `uv tool install fallacy-detector`
 
-On Linux, live microphone input needs PortAudio: `sudo apt install libportaudio2` (macOS and Windows: nothing extra).
+On Linux, live microphone input needs PortAudio: `sudo apt install libportaudio2` (macOS and Windows: nothing extra). [What is tested on each system](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/getting-started.md#what-is-tested-on-each-system).
 
 ```bash
 export GROQ_API_KEY=gsk_...                # transcription (default: groq)
