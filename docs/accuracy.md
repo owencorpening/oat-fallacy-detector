@@ -3,8 +3,8 @@
 A test you can repeat with any model. It counts what the detector finds, and also what it
 wrongly flags: a detector that flags everything finds every fallacy.
 
-**So far only a small local model, llama3.2 (3B), has been tested, and it isn't good enough to
-trust.** On our own short passages it named the fallacy in 20 of 30, and also flagged 20 of 30
+**So far only two small local models have been tested, llama3.2 with 3B and with 1B, and neither is
+good enough to trust.** The 1B one is worse: it named 2 of 22. For the 3B one: on our own short passages it named the fallacy in 20 of 30, and also flagged 20 of 30
 passages that have nothing wrong with them. On MAFALDA, which others wrote and labelled, it named 4
 of 14 and flagged 7 of 13 sound ones. The default model, Claude Haiku 4.5, hasn't been tested yet
 ([#30](https://github.com/owencorpening/oat-fallacy-detector/issues/30)), so these numbers say
@@ -79,9 +79,54 @@ changes. All 60 passages, about 24 s each on a laptop processor.
 - **It copies the prompt.** In 23 of 60 replies it "found" one of the prompt's own examples, such as
   "You're either with us or against us". The tool drops those.
 
+## llama3.2 1B on our own passages
+
+llama3.2:1b on Ollama, 2026-12-25, fallacy-detector 0.1.5 plus the unreleased changes. All 60
+passages, about 21 s each on a laptop processor. 13 replies couldn't be read, so 47 are scored.
+[Every answer](../accuracy/results/own-ollama-llama3.2-1b.jsonl) is in the repo.
+
+| Measure | Result |
+| ------- | ------ |
+| Fallacies found, with a right name | 2 of 22 (9%) |
+| Flagged, but only with wrong names | 11 of 22 (50%) |
+| Missed: nothing flagged | 9 of 22 (41%) |
+| Sound passages wrongly flagged | 7 of 25 (28%) |
+| … written to look suspicious | 5 of 17 (29%) |
+| … plain | 2 of 8 (25%) |
+| Wrong names, of all flags on flawed passages | 12 of 14 (86%) |
+| Not scored: the request failed | 0 of 60 (0%) |
+| Not scored: the reply was unreadable | 13 of 60 (22%) |
+| Replies with a flag dropped, because its quote isn't in the passage | 46 of 47 (98%) |
+| … leaving no flag at all | 27 of 47 (57%) |
+| Replies cut off | 46 of 47 (98%) |
+
+| Confidence | Flags that were right |
+| ---------- | --------------------- |
+| 0.90 to 1.00 | 1 of 4 (25%) |
+| 0.80 to 0.89 | 1 of 10 (10%) |
+| 0.70 to 0.79 | 0 of 3 (0%) |
+| 0.50 to 0.69 | 0 of 3 (0%) |
+| below 0.50 | 0 of 1 (0%) |
+
+| Fallacy | Found | Wrong flags on sound passages |
+| ------- | ----- | ----------------------------- |
+| Straw Man | 2 of 2 (100%) | 7 |
+| Ad Hominem | 0 of 3 (0%) | 0 |
+| False Dichotomy | 0 of 2 (0%) | 0 |
+| Slippery Slope | 0 of 3 (0%) | 0 |
+| Appeal to Authority | 0 of 3 (0%) | 0 |
+| Hasty Generalization | 0 of 2 (0%) | 0 |
+| Circular Reasoning | 0 of 1 (0%) | 0 |
+| Red Herring | 0 of 2 (0%) | 0 |
+| Appeal to Emotion | 0 of 2 (0%) | 0 |
+| Bandwagon | 0 of 3 (0%) | 0 |
+
+- **It says Straw Man to almost anything** (20 of its 21 flags), which is why it finds both of the straw men.
+- **Nearly every reply was cut off** (46 of 47), and 46 had a flag whose quote isn't in the passage.
+
 ## llama3.2 on MAFALDA
 
-The same model and version, 2026-12-25, on 30 of the 158 MAFALDA passages that can be scored: 15
+The 3B model, same version, 2026-12-25, on 30 of the 158 MAFALDA passages that can be scored: 15
 with a fallacy and 15 sound. Three replies couldn't be read, so 27 are scored.
 
 | Measure | Result |
@@ -154,7 +199,7 @@ association. A passage can also carry one of these; naming it with one of our te
 
 ## Limits
 
-- One small model, one run, and only 27 scored passages from MAFALDA. Another run can answer differently.
+- Two small models, one run each, and only 27 scored passages from MAFALDA. Another run can answer differently.
 - Three passages per fallacy is too few to compare fallacies with each other.
 - Passages are a few sentences long. Long transcripts, speech recognition errors and several
   speakers aren't tested.
