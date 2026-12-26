@@ -271,20 +271,40 @@ STATUS = "document.getElementById('status').textContent"
 CLICK = "document.getElementById('btn').click()"
 
 
-def record(chrome, seconds):
+def record(chrome, seconds) -> int:
+    """Record until the page has heard this many seconds, and return how many samples it sent.
+
+    By the page's count, not by the clock: on a busy computer the fake microphone can start more than a second late.
+    """
+    chrome.run("""(() => {
+        const real = assembleChunk;
+        window.sent = 0;
+        assembleChunk = (size) => { window.sent += size; return real(size); };
+      })()""")
     chrome.run(CLICK)
-    chrome.until(STATUS + " === 'Recording…'")
-    time.sleep(seconds)
+    chrome.until(f"window.sent + bufLen >= {seconds} * SAMPLE_RATE")
     chrome.run(CLICK)
     chrome.until(STATUS + ".startsWith('Done')")
+    return chrome.run("window.sent")
+
+
+def longest_sound(audio, sample_rate) -> float:
+    """Seconds of the longest stretch above 0.05 with no gap over 5 ms in it."""
+    loud = np.flatnonzero(np.abs(audio) > 0.05)
+    stretches = np.split(loud, np.flatnonzero(np.diff(loud) > 0.005 * sample_rate) + 1)
+    return max((s[-1] - s[0] + 1) / sample_rate if len(s) else 0 for s in stretches)
 
 
 def test_a_recording_shorter_than_a_chunk_reaches_the_server(make, page):
     source = make(sample_rate=16000, chunk_seconds=15)
-    record(page(source), 2)
+    sent = record(page(source), 2)
     (audio,) = source.chunks()
-    assert 1 < len(audio) / 16000 < 4
-    assert 0.05 < np.abs(audio).max() <= 1  # the beep
+    assert len(audio) == sent >= 2 * 16000
+    # Chrome's microphone beeps twice a second, for 46 ms, with a peak of 0.95 nearly always. The peak can pass 1
+    # (1.04 seen once): changing the sample rate overshoots at a sharp edge, 1.18 for a full-scale square wave.
+    # That does no harm, since to_wav_bytes limits what is uploaded and Whisper on this computer takes any level.
+    assert 0.5 < np.abs(audio).max() < 1.3
+    assert 0.035 < longest_sound(audio, 16000) < 0.06
 
 
 def test_chunks_arrive_in_order_even_when_one_is_slow_and_stop_comes_last(make, page):
@@ -311,7 +331,7 @@ def test_an_empty_chunk_length_still_records(make, page):
     chrome = page(source)
     chrome.run("document.getElementById('chunk_secs').value = ''")
     record(chrome, 1)
-    assert sum(len(c) for c in source.chunks()) > 8000
+    assert sum(len(c) for c in source.chunks()) >= 16000
 
 
 def test_recording_after_the_check_has_begun_says_so(make, page):
