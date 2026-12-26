@@ -2,24 +2,72 @@ name: Tests
 
 on:
   push:
-    branches: [master]
+    branches: [master, windows-mac-tests]
   pull_request:
 
 jobs:
+  # The oldest and the newest supported Python on each system, and those between on Linux.
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20 # a hang, such as a Ctrl+C that isn't heard, fails instead of running on for hours
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - { os: windows-latest, python-version: "3.10" }
+          - { os: windows-latest, python-version: "3.14" }
+          - { os: macos-latest, python-version: "3.10" }
+          - { os: macos-latest, python-version: "3.14" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install PortAudio (for sounddevice)
+        if: runner.os == 'Linux'
         run: sudo apt-get install -y libportaudio2
       - name: Install
         run: pip install -e ".[dev]"
+      # The runners have no microphone, so this is as far as it goes.
+      - name: The microphone library loads
+        run: python -c "import sounddevice as sd; print(sd.get_portaudio_version()[1]); print(sd.query_devices() or 'no sound devices')"
       - name: Test
-        run: python -m pytest -q
+        run: python -m pytest -q -rs
+
+  # The three ways in docs/getting-started.md, from this checkout instead of PyPI, run from another folder with no key.
+  install:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: pipx install
+        run: pipx install .
+      - name: fallacy-detector --help
+        working-directory: ${{ runner.temp }}
+        run: fallacy-detector --help
+      - name: pipx uninstall, so the next step can't use it
+        run: pipx uninstall fallacy-detector
+      - name: uv tool install
+        run: |
+          pip install uv
+          uv tool install .
+      - name: fallacy-detector --help
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$(uv tool dir --bin)/fallacy-detector" --help
+          uv tool uninstall fallacy-detector
+      - name: pip install
+        run: pip install .
+      - name: fallacy-detector --help
+        working-directory: ${{ runner.temp }}
+        run: fallacy-detector --help
