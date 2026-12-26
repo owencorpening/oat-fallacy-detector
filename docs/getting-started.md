@@ -133,7 +133,7 @@ sudo apt install libportaudio2
 
 ## What is tested on each system
 
-[A workflow](../.github/workflows/test.yml) runs on every pull request, with no key and no model:
+[A workflow](../.github/workflows/test.yml) tests Linux and Windows on every pull request, and macOS once a week, with no key and no model:
 
 | | Linux | macOS | Windows |
 |---|---|---|---|

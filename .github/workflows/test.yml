@@ -4,6 +4,16 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Mondays 06:00 UTC: the only automatic macOS run (see that job). GitHub pauses this after 60 days without activity.
+  schedule:
+    - cron: "0 6 * * 1"
+  # By hand: Actions tab, or gh workflow run test.yml -f macos=true
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also test on macOS
+        type: boolean
+        default: false
 
 # The oldest and the newest supported Python on each system, and on Linux those between.
 # No job has a key or calls a model.
@@ -89,8 +99,10 @@ jobs:
         run: python -m pip install .
       - *run-it
 
-  # One job for all of it: GitHub has few macOS runners, and each job can wait ten minutes or more for one.
+  # Weekly or by hand, and one job for all of it: GitHub often has no macOS runner within 15 minutes, and then the job
+  # fails with nothing tested ("The job was not acquired by Runner"). It happened twice on 2026-12-26.
   macos:
+    if: github.event_name == 'schedule' || inputs.macos
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
