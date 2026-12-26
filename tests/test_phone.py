@@ -2,12 +2,15 @@
 import http.client
 import json
 import os
+import queue
 import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
+import types
 
 import numpy as np
 import pytest
@@ -169,14 +172,15 @@ def test_a_phone_that_hangs_does_not_block_another(phone):
 
 def test_ctrl_c_on_the_computer_checks_what_the_phone_already_sent(phone, monkeypatch):
     ask(phone, "POST", "/chunk", samples(0, 130).tobytes())
-    get = phone._queue.get
+    real = phone._queue
+    assert type(real) is queue.SimpleQueue  # Queue crashes now and then when Ctrl+C arrives as a wait ends
 
     def ctrl_c_when_quiet(*args, **kwargs):
-        if phone._queue.empty():
+        if real.empty():
             raise KeyboardInterrupt
-        return get(*args, **kwargs)
+        return real.get(*args, **kwargs)
 
-    monkeypatch.setattr(phone._queue, "get", ctrl_c_when_quiet)
+    monkeypatch.setattr(phone, "_queue", types.SimpleNamespace(get=ctrl_c_when_quiet, empty=real.empty))
     lengths = []
 
     class STT(FixedSTT):
@@ -257,6 +261,8 @@ class Chrome:
 
 @pytest.fixture
 def page(tmp_path, request):
+    if sys.platform == "win32":
+        pytest.skip("this drives Chrome over file descriptors 3 and 4, which Windows can't hand to a program")
     if not CHROME:
         pytest.skip("no Chrome on this computer")
 

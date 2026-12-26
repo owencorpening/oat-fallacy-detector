@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Python 3.10+ and [pipx](https://pipx.pypa.io/) (or [uv](https://docs.astral.sh/uv/))
+- Python 3.10 to 3.14 and [pipx](https://pipx.pypa.io/) (or [uv](https://docs.astral.sh/uv/))
 - A [Groq API key](https://console.groq.com/keys) for transcription and an [Anthropic API key](https://console.anthropic.com/) for classification (the defaults)
 - A working microphone (for live input) or an audio file to test with
 
@@ -14,12 +14,21 @@ pipx install fallacy-detector
 
 or, with uv: `uv tool install fallacy-detector`
 
+**Not Python 3.15 yet** (checked 2026-12-26): a package this needs, `onnxruntime`, has no build for it, and the install stops with `Failed to build 'av'`. pipx from Homebrew uses 3.15. Name an older one: `uv tool install --python 3.14 fallacy-detector`, which downloads it if needed, or `pipx install --python python3.14 fallacy-detector`, if you have it.
+
 On Linux, live microphone input needs PortAudio: `sudo apt install libportaudio2` (macOS and Windows: nothing extra).
 
 ```bash
 export GROQ_API_KEY=gsk_...                # transcription (default: groq)
 export ANTHROPIC_API_KEY=sk-ant-...        # classification (default: anthropic)
 fallacy-detector --help
+```
+
+In Windows PowerShell, set the keys like this instead:
+
+```powershell
+$env:GROQ_API_KEY = "gsk_..."
+$env:ANTHROPIC_API_KEY = "sk-ant-..."
 ```
 
 Or into an existing environment:
@@ -50,7 +59,7 @@ export GROQ_API_KEY=gsk_...
 export ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-Add both to your shell profile (`~/.bashrc`, `~/.zshrc`) to avoid re-entering them each session.
+Add both to your shell profile (`~/.bashrc`, `~/.zshrc`) to avoid re-entering them each session. On Windows, `setx GROQ_API_KEY "gsk_..."` keeps a key for every window you open afterwards.
 
 ## First run
 
@@ -116,9 +125,25 @@ fallacy-detector --source text --file debate.txt
 sudo apt install libportaudio2
 ```
 
+**`can't use the microphone: Error initializing PortAudio`** — PortAudio is there, but the computer has no sound system running, as on a server.
+
 **Slow start with `--stt whisper-local`** — the Whisper model is loaded into memory first, and downloaded the first time.
 
 **`environment variable … is not set`** — export that key in the shell you are using. Only the providers in use need one.
+
+## What is tested on each system
+
+[A workflow](../.github/workflows/test.yml) tests Linux and Windows on every pull request, and macOS once a week, with no key and no model:
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| The tests, on Python | 3.10 to 3.14 | 3.10 and 3.14 | 3.10 and 3.14 |
+| Install with pipx, uv and pip on Python 3.14, then `--help` | yes | yes | yes |
+| File names with spaces and accents, Windows text files, Ctrl+C | yes | yes | yes |
+| The microphone library | finds no sound system, and says so | loads | loads |
+| The phone page in a real Chrome | yes | no | no |
+
+**Nobody has tried a real microphone on macOS or Windows as part of this:** the workflow's computers have none. The same goes for `--watch` in a real browser there; a stand-in browser is opened instead. The commands were run from a copy of the code, not from PyPI.
 
 ## Next steps
 

@@ -406,7 +406,7 @@ def test_the_getting_started_commands_run(monkeypatch, tmp_path, capsys):
     shown = commands(page)
     assert len(shown) >= 6
     said = re.search(r'^> "(.*)"$', page, re.M)[1]
-    output = next(b for b in re.findall(r"^```\n(.*?)^```$", page, re.S | re.M) if b.startswith("["))
+    output = next(b for language, b in re.findall(r"^```(\w*)\n(.*?)^```$", page, re.S | re.M) if not language and b.startswith("["))
     name, confidence = re.match(r"\[([A-Z ]+) ([\d.]+)\]", output).groups()
     assert name in {f.name.upper() for f in FALLACIES}
     why = re.search(r"why: (.*)", output)[1]

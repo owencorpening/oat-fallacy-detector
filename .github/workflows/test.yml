@@ -4,22 +4,125 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Mondays 06:00 UTC: the only automatic macOS run (see that job). GitHub pauses this after 60 days without activity.
+  schedule:
+    - cron: "0 6 * * 1"
+  # By hand: Actions tab, or gh workflow run test.yml -f macos=true
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also test on macOS
+        type: boolean
+        default: false
 
+# The oldest and the newest supported Python on each system, and on Linux those between.
+# No job has a key or calls a model.
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15 # a hang, such as a Ctrl+C that isn't heard, fails instead of running on for hours
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - { os: windows-latest, python-version: "3.10" }
+          - { os: windows-latest, python-version: "3.14" }
     steps:
-      - uses: actions/checkout@v4
+      - &checkout
+        uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install PortAudio (for sounddevice)
+        if: runner.os == 'Linux'
         run: sudo apt-get install -y libportaudio2
-      - name: Install
-        run: pip install -e ".[dev]"
-      - name: Test
-        run: python -m pytest -q
+      - &dev-install
+        name: Install
+        run: python -m pip install -e ".[dev]"
+      # The runners have no microphone, so this is as far as it goes: it starts, or says why it can't.
+      - &microphone
+        name: The microphone library
+        shell: bash
+        run: |
+          python - <<'PY'
+          from fallacy_detector.transport.base import SourceError
+          try:
+              from fallacy_detector.transport.microphone import sd
+              print(sd.get_portaudio_version()[1], sd.query_devices() or "no sound devices", sep="\n")
+          except SourceError as e:
+              print(e)
+          PY
+      - &pytest
+        name: Test
+        run: python -m pytest -q -rs
+
+  # The three ways in docs/getting-started.md, from this checkout instead of PyPI, each run from another folder.
+  install:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - *checkout
+      - &newest-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - &pipx
+        name: pipx install
+        run: pipx install .
+      - &run-it
+        name: fallacy-detector --help
+        working-directory: ${{ runner.temp }}
+        run: fallacy-detector --help
+      - &no-pipx
+        name: Take it out again
+        run: pipx uninstall fallacy-detector
+      - &uv
+        name: uv tool install
+        run: |
+          python -m pip install uv
+          uv tool install .
+      - &run-uv
+        name: fallacy-detector --help
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$(uv tool dir --bin)/fallacy-detector" --help
+          uv tool uninstall fallacy-detector
+      - &pip
+        name: pip install
+        run: python -m pip install .
+      - *run-it
+
+  # Weekly or by hand, and one job for all of it: GitHub often has no macOS runner within 15 minutes, and then the job
+  # fails with nothing tested ("The job was not acquired by Runner"). It happened twice on 2026-12-26.
+  macos:
+    if: github.event_name == 'schedule' || inputs.macos
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - *dev-install
+      - *microphone
+      - *pytest
+      - *newest-python
+      # Homebrew's pipx uses Python 3.15, and onnxruntime, which faster-whisper needs, has no build for it (2026-12-26).
+      - name: pipx install, with a supported Python
+        run: pipx install --python "$(command -v python3.14)" .
+      - *run-it
+      - *no-pipx
+      - *uv
+      - *run-uv
+      - *pip
+      - *run-it
+      - *dev-install
+      - *microphone
+      - *pytest

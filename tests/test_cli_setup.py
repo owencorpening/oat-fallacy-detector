@@ -1,4 +1,5 @@
 """What a user sees when something the command needs is missing or wrong: one line, exit 1, no traceback."""
+import re
 import socket
 import sys
 
@@ -145,7 +146,9 @@ def test_a_stream_that_cannot_be_reached_keeps_its_password_out_of_the_message(f
     with socket.create_server(("127.0.0.1", 0)) as gone:
         number = gone.getsockname()[1]
     err = fails("--source", "stream", "--url", f"http://me:secret@127.0.0.1:{number}/live.mp3", *realtime)
-    assert "can't read the stream: Connection refused" in err and "secret" not in err
+    # Windows retries a refused connection until FFmpeg gives up
+    reason = "refused|timed out" if sys.platform == "win32" else "Connection refused"
+    assert re.search(f"can't read the stream: .*({reason})", err, re.I) and "secret" not in err
 
 
 @pytest.mark.parametrize("audio", [[], ["--audio"]])

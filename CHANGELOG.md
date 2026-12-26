@@ -22,3 +22,9 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 - An accuracy test that counts false alarms as well as fallacies found, for any model, and first results for a small local one: [docs/accuracy.md](docs/accuracy.md). (#30)
 - The guide to adding your own model, speech service or audio source is rewritten and its examples run as tests. It says what to do when there is no answer, so a failure never looks like "no fallacies". The config reference lists every command-line option.
 - The source package no longer includes the tests. (`bin/release`)
+- The tests also run on Windows and macOS. [What is tested where](docs/getting-started.md#what-is-tested-on-each-system).
+- Windows: output sent to a file or another program is UTF-8, so accents and other alphabets survive. A letter the output can't show is replaced and no longer stops the program.
+- Windows: a second run with `--source phone` says that the port is in use. Before, both ran and the audio went to one of them. A stream that can't be reached says why, not "Error number -138".
+- The install steps say what to do if your Python is 3.15, which a package we need doesn't support yet. pipx from Homebrew uses it.
+- Ctrl+C with the microphone or the phone could now and then end in a traceback instead of the check. Fixed.
+- Linux: a computer with PortAudio but no sound system gives one line about the microphone, not a traceback.
