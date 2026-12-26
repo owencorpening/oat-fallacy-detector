@@ -52,6 +52,37 @@ def test_total_samples_preserved(audio_file):
     assert abs(total - 12 * SAMPLE_RATE) < 512
 
 
+@pytest.mark.parametrize("how", ["transcribe", "segments"])
+@pytest.mark.parametrize("name", ["groq", "openai"])
+def test_every_adapter_that_uploads_limits_sound_louder_than_full_scale(monkeypatch, name, how):
+    """Any source can go over full scale. As a whole number, 1.2 would wrap round to a loud click."""
+    import io
+    import wave
+    from types import SimpleNamespace
+
+    uploads = []
+    if name == "groq":
+        from fallacy_detector.adapters.stt.groq_whisper import GroqWhisperAdapter
+        adapter = GroqWhisperAdapter(api_key="not-a-real-key")
+
+        def create(file, **_):
+            uploads.append(file[1])
+            return SimpleNamespace(text="Hello.")
+        monkeypatch.setattr(adapter, "_client", SimpleNamespace(audio=SimpleNamespace(transcriptions=SimpleNamespace(create=create))))
+    else:
+        from fallacy_detector.adapters.stt.openai_whisper import OpenAIWhisperAdapter
+        adapter = OpenAIWhisperAdapter(api_key="not-a-real-key")
+
+        def post(body, content_type):
+            uploads.append(body[body.index(b"RIFF"):])
+            return {"text": "Hello."}
+        monkeypatch.setattr(adapter._server, "post", post)
+    loud = np.array([1.2, -1.2, 0.5, 40, -40], np.float32)
+    assert adapter.transcribe(loud) == "Hello." if how == "transcribe" else list(adapter.segments(loud)) == [(0.0, "Hello.")]
+    with wave.open(io.BytesIO(uploads[0])) as f:
+        assert np.frombuffer(f.readframes(5), np.int16).tolist() == [32767, -32767, 16383, 32767, -32767]
+
+
 def test_sound_louder_than_full_scale_is_clipped_not_turned_over():
     """Decoded MP3 goes past 1.0; as 16-bit numbers that used to wrap round to the other sign."""
     import io
