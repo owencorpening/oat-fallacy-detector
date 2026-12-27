@@ -106,14 +106,14 @@ To pay nothing per request, use a model on your own computer: `--llm ollama`, or
 
 ## Increasing accuracy for noisy audio
 
-Switch Whisper to a larger model for difficult audio conditions:
+Switch local Whisper to a larger model than the default `small` for difficult audio conditions:
 
 ```yaml
 # config.yaml
 stt:
   default: whisper-local
   whisper-local:
-    model_size: small   # or medium for heavily accented/noisy speech
+    model_size: medium   # or large, slower still
 ```
 
 With `--realtime`, increase `chunk_seconds` if speech is slow or has long pauses between thoughts:

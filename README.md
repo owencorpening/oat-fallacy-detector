@@ -96,18 +96,20 @@ fallacy-detector --source youtube --url https://youtu.be/... --watch
 
 **Long transcripts take more requests.** The transcript is sent in parts of up to 6,000 characters, one request each, split at sentence ends. An hour of speech (about 51,000 characters) is roughly 9 to 14 requests instead of one. Every request repeats the instructions, and later ones include 600 characters of earlier text, which adds about 900 input tokens per part. At Claude Haiku 4.5's list price ($1 per million input tokens, $5 per million output) that hour costs an estimated 2 to 3 cents for input, up from about 1.5, plus the answers: at most 2 cents per part (4,096 tokens), usually far less. These are estimates at 4 characters per token, not measured bills.
 
-**Recordings are transcribed in long pieces.** Without `--realtime`, audio goes to Whisper in pieces of up to 10 minutes, cut at a pause, because 15-second pieces cut words off. On a test speech that took the errors of the local `tiny` model from 22 to 15 in 583 words. An hour of audio is about 8 Groq requests instead of 240, for the same price (billed by length, $0.04 an hour on 2026-12-24). A microphone, phone or stream goes by the minute. Details: [docs/config.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md#how-audio-is-sent).
+**Recordings are transcribed in long pieces.** Without `--realtime`, audio goes to Whisper in pieces of up to 10 minutes, cut at a pause, because 15-second pieces cut words off. On a test speech that took the errors of the local `small` model from 18 to 9 in 583 words. An hour of audio is about 8 Groq requests instead of 240, for the same price (billed by length, $0.04 an hour on 2026-12-24). A microphone, phone or stream goes by the minute. Details: [docs/config.md](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/config.md#how-audio-is-sent).
 
 ## Configuration
 
 All options live in `config.yaml`. `fallacy-detector` reads `./config.yaml` if there is one in the current folder, otherwise the default config that ships with the package; `--config path/to/file.yaml` picks another. The defaults are `groq` for transcription (model `whisper-large-v3-turbo`) and `anthropic` for classification (model `claude-haiku-4-5-20251001`), so `ANTHROPIC_API_KEY` must be set, and `GROQ_API_KEY` too when there is audio to transcribe. Use `--stt whisper-local` or `--llm ollama` to run either step locally instead, or `--stt openai-whisper` and `--llm openai` with `OPENAI_API_KEY` set to use OpenAI.
+
+**`--stt whisper-local` downloads its model once:** 464 MB for `small`, the default. On a laptop processor (Ryzen 7 5700U) it took 58 seconds for a speech of 3 min 39 s, so an hour of audio is roughly 16 minutes. `model_size: tiny` is 75 MB and about five times faster, but made 15 errors where `small` made 9. [Measurements](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/evaluations/local-whisper.md).
 
 ```yaml
 stt:
   default: groq
 
   whisper-local:
-    model_size: tiny   # tiny | base | small | medium | large
+    model_size: small   # tiny | base | small | medium | large
 
   groq:
     model: whisper-large-v3-turbo   # whisper-large-v3 | whisper-large-v3-turbo | distil-whisper-large-v3-en

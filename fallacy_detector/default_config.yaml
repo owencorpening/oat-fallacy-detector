@@ -2,7 +2,7 @@ stt:
   default: groq
 
   whisper-local:
-    model_size: tiny   # tiny | base | small | medium | large
+    model_size: small   # tiny | base | small | medium | large
 
   groq:
     model: whisper-large-v3-turbo   # whisper-large-v3 | whisper-large-v3-turbo | distil-whisper-large-v3-en

@@ -50,7 +50,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt   # editable install, plus pytest
 ```
 
-With `--stt whisper-local`, `faster-whisper` downloads the Whisper model on first run (~75 MB for `tiny`). It's cached locally, so that only happens once.
+With `--stt whisper-local`, `faster-whisper` downloads the Whisper model on first run (464 MB for `small`, the default; 75 MB for `tiny`). It's cached locally, so that only happens once. [How fast each size is](config.md#stt--speech-to-text).
 
 ## Set your API keys
 
@@ -118,7 +118,7 @@ fallacy-detector --source text --file debate.txt
 
 **`Error: not checked: part 2 of 9 …`** — that part of the transcript got no usable answer, so it may contain fallacies that aren't listed. The message gives the reason; the exit status is 1. Run it again, or check your API key and credit if every part failed.
 
-**No flags** — `No fallacies found.` means the whole transcript was checked. If you expected some, the transcription may have missed words. Try speaking more clearly. With `--stt whisper-local`, try a bigger model: `tiny` sometimes misses quieter speech, so set `model_size: base` in `config.yaml`.
+**No flags** — `No fallacies found.` means the whole transcript was checked. If you expected some, the transcription may have missed words. Try speaking more clearly. With `--stt whisper-local`, try a bigger model than the default `small`: set `model_size: medium` in `config.yaml`.
 
 **`can't use the microphone: PortAudio library not found`** — on Linux, install it:
 ```bash
@@ -127,7 +127,7 @@ sudo apt install libportaudio2
 
 **`can't use the microphone: Error initializing PortAudio`** — PortAudio is there, but the computer has no sound system running, as on a server.
 
-**Slow start with `--stt whisper-local`** — the Whisper model is loaded into memory first, and downloaded the first time.
+**Slow start with `--stt whisper-local`** — the Whisper model is loaded into memory first, and downloaded the first time (464 MB for `small`, the default).
 
 **`environment variable … is not set`** — export that key in the shell you are using. Only the providers in use need one.
 
