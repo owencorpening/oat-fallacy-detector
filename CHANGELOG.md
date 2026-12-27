@@ -4,6 +4,7 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 
 ## Unreleased
 
+- `--stt whisper-local` now uses the `small` model, not `tiny`: fewer wrong words (9, was 15, in a 583-word test), but a 464 MB download the first time and about five times slower. A `model_size` you set yourself is kept; to go back, set `model_size: tiny` under `stt:` → `whisper-local:` in `config.yaml`. (#34)
 - Long transcripts are checked in parts, so nothing past the first request is lost, and a check that fails is never reported as "no fallacies": it is named on stderr and the command exits 1. (#32)
 - Reads transcripts: `--source text` takes plain text, `.srt` and `.vtt`, and `--file -` reads stdin. `--source youtube` uses the video's captions when it has them; `--audio` forces the audio. (#35)
 - `--llm openai` works, with OpenAI or any server that has the Chat Completions API. Not yet run against the real OpenAI service. (#37)

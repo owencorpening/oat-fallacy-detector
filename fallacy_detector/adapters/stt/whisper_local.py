@@ -4,12 +4,14 @@ import numpy as np
 from faster_whisper import WhisperModel
 from fallacy_detector.adapters.stt.base import STTAdapter
 
+DEFAULT_MODEL_SIZE = "small"
+
 
 class WhisperLocalAdapter(STTAdapter):
     # Whisper works in 30 s windows, so longer pieces gain nothing here and cost memory.
     piece_seconds = 600.0
 
-    def __init__(self, model_size: str = "tiny"):
+    def __init__(self, model_size: str = DEFAULT_MODEL_SIZE):
         self._model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
     def transcribe(self, audio_chunk: np.ndarray) -> str:

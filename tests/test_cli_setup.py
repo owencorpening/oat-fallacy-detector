@@ -58,6 +58,19 @@ def test_a_missing_package_is_named(fails, monkeypatch, option, provider, packag
     assert f"needs the Python package {package}, which isn't installed" in err
 
 
+@pytest.mark.parametrize("cfg, size", [
+    (None, "small"), ({}, "small"), ({"model_size": "tiny"}, "tiny"), ({"model_size": "medium"}, "medium")])
+def test_local_whisper_is_small_unless_you_choose(monkeypatch, cfg, size):
+    from fallacy_detector.adapters.stt import whisper_local
+
+    loaded = []  # a stand-in, so nothing is downloaded
+    monkeypatch.setattr(whisper_local, "WhisperModel", lambda name, **kwargs: loaded.append(name))
+    if cfg is None:
+        cfg = cli.load_config(None)["stt"]["whisper-local"]
+    cli.build_stt("whisper-local", cfg)
+    assert loaded == [size]
+
+
 def test_missing_portaudio_says_how_to_get_it(fails, fakes, monkeypatch):
     class NoPortAudio:
         def find_spec(self, name, *args):

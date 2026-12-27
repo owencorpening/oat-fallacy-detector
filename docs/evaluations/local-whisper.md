@@ -12,7 +12,7 @@ API.
 
 - **[faster-whisper](https://github.com/SYSTRAN/faster-whisper)** is a Python
   library. `whisper_local.py` uses it on the processor, with 8-bit models and
-  `tiny` as the default size. Its GPU support is for NVIDIA cards.
+  `small` as the default size (`tiny` until 2026-12-27). Its GPU support is for NVIDIA cards.
 - **[whisper.cpp](https://github.com/ggml-org/whisper.cpp)** is a C/C++
   program. It also supports AMD and Intel graphics, through Vulkan.
 
@@ -38,7 +38,7 @@ from 2016 and compared it with the official text (583 words), on a Ryzen 7
 
 | Model | Audio sent as | Time | Peak memory | Word errors |
 |---|---|---|---|---|
-| `tiny` (default) | 15 s pieces | 16 s | 340 MB | 22 |
+| `tiny` (default then) | 15 s pieces | 16 s | 340 MB | 22 |
 | `tiny` | whole file | 11 s | 413 MB | 15 |
 | `base` | 15 s pieces | 34 s | 439 MB | 18 |
 | `base` | whole file | 20 s | 457 MB | 12 |
@@ -57,7 +57,7 @@ the new code, on the same speech and computer:
 
 | Model | Download | Before: 15 s pieces | Now: whole file | Peak memory now |
 |---|---|---|---|---|
-| `tiny` (default) | 75 MB | 22 errors, 17 s | 15 errors, 11 s | 407 MB |
+| `tiny` (default then) | 75 MB | 22 errors, 17 s | 15 errors, 11 s | 407 MB |
 | `base` | 142 MB | 18 errors, 37 s | 12 errors, 24 s | 462 MB |
 | `small` | 464 MB | 18 errors, 88 s | 9 errors, 58 s | 826 MB |
 
@@ -66,7 +66,10 @@ pieces of up to a minute, as for a live source, `tiny` also made 15 errors.
 (This page first gave the speech's length as 4 min 21 s, which is what the MP3
 file's header says. The audio in it lasts 3 min 39 s.)
 
-The default model is still `tiny`; whether to change it is open in #34.
+**Update, 2026-12-27:** the default model is now `small`
+([#34](https://github.com/owencorpening/oat-fallacy-detector/issues/34)). By the
+times above, an hour of audio takes roughly 16 minutes with it on this computer,
+and 3 with `tiny`.
 
 ## Fit for this repo
 
@@ -75,7 +78,7 @@ The default model is still `tiny`; whether to change it is open in #34.
   drop or invent words: `small` made 18 errors in pieces and 9 without.
   By default the whole recording is transcribed before checking starts, so a
   file doesn't need short pieces. `--realtime` does.
-- **`tiny` is a weak default.** It turned "non-compete agreements" into
+- **`tiny` was a weak default.** It turned "non-compete agreements" into
   "competigrements". A fallacy checker depends on the exact wording.
 - **whisper.cpp** has no official pip package. The
   [official routes](https://github.com/ggml-org/whisper.cpp#quick-start) are

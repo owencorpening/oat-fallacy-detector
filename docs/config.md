@@ -34,7 +34,7 @@ stt:
   default: groq
 
   whisper-local:
-    model_size: tiny
+    model_size: small
 
   groq:
     model: whisper-large-v3-turbo
@@ -50,7 +50,7 @@ stt:
 | -------- | --- | ----------- | ----------- |
 | `groq` | `model` | `whisper-large-v3-turbo` | Groq's hosted Whisper model |
 | | `api_key` | `${GROQ_API_KEY}` | Groq API key |
-| `whisper-local` | `model_size` | `tiny` | `tiny` `base` `small` `medium` `large`. Runs on your computer, no key |
+| `whisper-local` | `model_size` | `small` | `tiny` `base` `small` `medium` `large`. Runs on your computer, no key |
 | `openai-whisper` | `model` | `gpt-transcribe` | OpenAI's speech model, $0.0045 a minute ([its prices](https://developers.openai.com/api/docs/pricing), read 2026-12-25) |
 | | `base_url` | `https://api.openai.com/v1` | OpenAI, or another server ([below](#speech-from-openai)) |
 | | `api_key` | `${OPENAI_API_KEY}` | Required for OpenAI itself |
@@ -66,7 +66,17 @@ stt:
 | `medium` | slow | very good | ~5 GB |
 | `large` | slowest | best | ~10 GB |
 
-`tiny` works well for clear speech. Use `small` or `base` for noisy environments or accented speech.
+The default is `small`. On a Ryzen 7 5700U processor, a clear speech of 3 min 39 s (583 words) gave:
+
+| Size | Download, once | Time | Word errors | Peak memory |
+| ---- | -------------- | ---- | ----------- | ----------- |
+| `tiny` | 75 MB | 11 s | 15 | 407 MB |
+| `base` | 142 MB | 24 s | 12 | 462 MB |
+| `small` | 464 MB | 58 s | 9 | 826 MB |
+
+By these times an hour of audio takes roughly 3 minutes with `tiny`, 7 with `base` and 16 with
+`small`. Set `model_size: tiny` if the download or the wait is too much, and `medium` for noisy or
+accented speech. [How it was measured](evaluations/local-whisper.md#cost).
 
 ### Speech from OpenAI
 

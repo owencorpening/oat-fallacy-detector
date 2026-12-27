@@ -66,8 +66,8 @@ def _openai_server(cfg: dict) -> tuple[str, str | None]:
 
 def build_stt(provider: str, cfg: dict, sample_rate: int = 16000):
     if provider == "whisper-local":
-        from fallacy_detector.adapters.stt.whisper_local import WhisperLocalAdapter
-        return WhisperLocalAdapter(model_size=cfg.get("model_size", "tiny"))
+        from fallacy_detector.adapters.stt.whisper_local import DEFAULT_MODEL_SIZE, WhisperLocalAdapter
+        return WhisperLocalAdapter(model_size=cfg.get("model_size", DEFAULT_MODEL_SIZE))
     elif provider == "openai-whisper":
         from fallacy_detector.adapters.openai_server import TIMEOUT_SECONDS
         from fallacy_detector.adapters.stt.openai_whisper import DEFAULT_MODEL, OpenAIWhisperAdapter
