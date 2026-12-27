@@ -14,7 +14,7 @@ import yaml
 
 from fallacy_detector import cli
 from fallacy_detector.core.fallacies import FALLACIES
-from tests.conftest import FixedLLM, FixedSTT, make_wav
+from tests.conftest import FixedLLM, FixedSTT, make_wav, needs_faster_whisper
 
 ROOT = Path(__file__).parent.parent
 DOCS = ROOT / "docs"
@@ -291,10 +291,10 @@ class Settings(dict):
 
 
 @pytest.mark.parametrize("section, build, adapters", [
-    ("stt", cli.build_stt, {
+    pytest.param("stt", cli.build_stt, {
         "groq": "adapters.stt.groq_whisper.GroqWhisperAdapter",
         "openai-whisper": "adapters.stt.openai_whisper.OpenAIWhisperAdapter",
-        "whisper-local": "adapters.stt.whisper_local.WhisperLocalAdapter"}),
+        "whisper-local": "adapters.stt.whisper_local.WhisperLocalAdapter"}, marks=needs_faster_whisper),
     ("llm", cli.build_llm, {
         "anthropic": "adapters.llm.anthropic_adapter.AnthropicAdapter",
         "ollama": "adapters.llm.ollama_adapter.OllamaAdapter",

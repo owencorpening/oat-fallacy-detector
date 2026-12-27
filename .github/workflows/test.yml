@@ -15,7 +15,8 @@ on:
         type: boolean
         default: false
 
-# The oldest and the newest supported Python on each system, and on Linux those between.
+# The oldest and the newest supported Python on each system, and on Linux those between. Also 3.15 on Linux, where
+# everything works except --stt whisper-local (see pyproject.toml).
 # No job has a key or calls a model.
 jobs:
   test:
@@ -25,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
         include:
           - { os: windows-latest, python-version: "3.10" }
           - { os: windows-latest, python-version: "3.14" }
@@ -114,7 +115,7 @@ jobs:
       - *microphone
       - *pytest
       - *newest-python
-      # Homebrew's pipx uses Python 3.15, and onnxruntime, which faster-whisper needs, has no build for it (2026-12-26).
+      # Homebrew's pipx uses Python 3.15, which has no --stt whisper-local (see pyproject.toml).
       - name: pipx install, with a supported Python
         run: pipx install --python "$(command -v python3.14)" .
       - *run-it

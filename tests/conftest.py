@@ -1,3 +1,4 @@
+import importlib.util
 import wave
 import struct
 import numpy as np
@@ -6,6 +7,10 @@ import pytest
 from fallacy_detector.adapters.llm.base import BatchResult, LLMAdapter, Reply
 from fallacy_detector.adapters.stt.base import STTAdapter
 from fallacy_detector.core.fallacies import FallacyResult
+
+# pyproject.toml leaves it out on Python 3.15.
+needs_faster_whisper = pytest.mark.skipif(
+    importlib.util.find_spec("faster_whisper") is None, reason="needs faster-whisper, which isn't installed")
 
 
 def make_wav(path: str, duration_seconds: float = 10.0, sample_rate: int = 16000) -> None:
