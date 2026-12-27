@@ -4,7 +4,7 @@ build_watch_page takes the data core/report.py takes, plus "title", the video's 
 The page needs watch_server.py: YouTube's player refuses a page opened as a file.
 
 YouTube's rules, which this page has to keep: nothing in front of the player or changed
-in it, at least 200 x 200 pixels, its terms linked, and no player before the viewer
+in it (so a flag comes up over a local video, but under YouTube's player), at least 200 x 200 pixels, its terms linked, and no player before the viewer
 agrees. Sources and dates: docs/evaluations/video-page.md.
 """
 import base64
@@ -16,7 +16,9 @@ from urllib.parse import parse_qs, urlsplit
 from fallacy_detector.core.fallacies import clock
 from fallacy_detector.core.report import _CSS, PROJECT_URL, _speakers, _status, _text
 
-SCRIPT = resources.files("fallacy_detector.core").joinpath("watch.js").read_text(encoding="utf-8")
+_FILES = resources.files("fallacy_detector.core")
+TURNS = _FILES.joinpath("watch_turns.js").read_text(encoding="utf-8")
+SCRIPT = TURNS + _FILES.joinpath("watch.js").read_text(encoding="utf-8")
 
 # A flag stays highlighted until the caption after it, but at least this long, so it can be seen.
 _LEAST_SECONDS = 5.0
@@ -43,6 +45,18 @@ button { font: inherit; color: inherit; }
 .still #timeline { cursor: default; }
 .still #playhead { display: none; }
 #now { min-height: 1.6em; margin: 0; }
+#frame { position: relative; }
+.choice { display: inline-flex; gap: .5rem; align-items: baseline; padding: .35rem 0; cursor: pointer; }
+#pop { display: flex; gap: .5rem; align-items: flex-start; justify-content: space-between; margin-top: .5rem; min-height: 5.5rem; padding: .5rem .5rem .5rem .75rem;
+  background: var(--mark); color: var(--ink); border-left: 4px solid var(--edge); font-size: .9rem; line-height: 1.35; }
+#pop.empty { visibility: hidden; }
+#pop p { margin: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#popname { font-weight: 700; }
+#close { flex: none; min-width: 2rem; min-height: 2rem; padding: 0 .5rem; background: var(--page); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
+/* Over a picture: the top part only, as the player's controls are at the bottom, and clicks go through to it. */
+#pop.on-picture { position: absolute; top: 0; left: 0; right: 0; margin: 0; min-height: 0; max-height: calc(50% - 1.75rem); overflow: hidden; pointer-events: none; }
+#pop.on-picture #close { pointer-events: auto; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 #message { margin-top: .75rem; }
 .flags li { padding: .9rem .75rem; border-left: 4px solid transparent; }
 body:not(.still) .flags li[data-start]:not([aria-current]):hover { background: color-mix(in srgb, var(--mark) 25%, transparent); }
@@ -64,6 +78,13 @@ button.jump:disabled { color: inherit; text-decoration: none; cursor: default; }
   #stage { max-height: max(200px, 45vh); }
   #player { position: sticky; top: 0; z-index: 1; background: var(--page); padding-bottom: .5rem; }
 }
+"""
+
+
+# The flag that comes up by itself. #said is for screen readers: it must be on the page before its text is.
+_POP = """<div id="pop" class="empty" hidden><div><p id="popname"></p><p id="popquote" dir="auto"></p></div>
+<button id="close" type="button" aria-label="Dismiss this flag">✕</button></div>
+<p id="said" class="unseen" role="status"></p>
 """
 
 
@@ -117,11 +138,13 @@ def build_watch_page(data: dict, media: str | None = None) -> str:
 </header>
 <main class="side">
 <div id="player">
+<div id="frame">
 {_stage(media, video)}
+{_POP if timed and (media or video) else ""}</div>
 <div id="message" class="note" role="status" hidden></div>
 <div id="timeline" data-length="{length}" aria-hidden="true">{marks}<span id="playhead"></span></div>
 <p id="now" class="soft"></p>
-{origin}
+{_choice(bool(media)) if timed and (media or video) else ""}{origin}
 </div>
 <div>
 <h2>Flags</h2>
@@ -135,6 +158,12 @@ def build_watch_page(data: dict, media: str | None = None) -> str:
 </body>
 </html>
 """
+
+
+def _choice(local: bool) -> str:
+    where = "over the video" if local else "under the player"
+    why = "" if local else '<p class="soft">YouTube doesn’t allow anything over its player.</p>\n'
+    return f'<label class="choice"><input id="over" type="checkbox"> <span id="where">Show each flag {where} at its time</span></label>\n{why}'
 
 
 def _stage(media: str | None, video: str | None) -> str:

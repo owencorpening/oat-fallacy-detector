@@ -13,6 +13,10 @@
   let player = null; // { time(), length(), jump(seconds) } once something can play
   let wanted = null; // the flag picked before the player was there
   let current = "";
+  // The flag that comes up by itself, if the viewer asks for it. Missing where nothing can play or nothing has a time.
+  const [over, pop, close, said] = ["over", "pop", "close", "said"].map(byId);
+  const order = turns(flags);
+  let up = null, dismissed = null;
 
   const clock = (seconds) => {
     const s = Math.floor(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
@@ -25,9 +29,45 @@
     for (const { mark, start } of flags) mark.style.left = `${Math.min(100, (100 * start) / length)}%`;
   }
 
+  function showTurn(turn) {
+    if (turn === up) return;
+    up = turn;
+    pop.classList.toggle("empty", !turn);
+    const quote = turn ? turn.flag.item.querySelector("blockquote").textContent : "";
+    const name = turn ? `${turn.flag.name} at ${clock(turn.flag.start)}` : "";
+    byId("popname").textContent = name;
+    byId("popquote").textContent = quote;
+    said.textContent = turn ? `${name}: ${quote}` : "";
+  }
+
+  function popUp(time) {
+    if (!over || !over.checked) return;
+    const turn = turnAt(order, time);
+    if (turn !== dismissed) dismissed = null; // played again later, it comes up again
+    // It doesn't go away under someone's finger or keyboard focus.
+    if (up && (document.activeElement === close || close.matches(":hover"))) return;
+    showTurn(turn === dismissed ? null : turn);
+  }
+
+  function dismiss() {
+    if (!up) return;
+    const focused = document.activeElement === close;
+    dismissed = up;
+    showTurn(null);
+    if (focused) over.focus(); // the button is gone, and focus would be lost with it
+  }
+
+  function choose() {
+    pop.hidden = !over.checked;
+    dismissed = null;
+    showTurn(null);
+    tick();
+  }
+
   function tick() {
     if (!player) return;
     const time = player.time() || 0, full = player.length();
+    popUp(time);
     if (full > 0 && Number.isFinite(full) && full !== length) { length = full; placeMarks(); }
     head.style.left = `${Math.min(100, (100 * time) / length)}%`;
     const playing = flags.filter((f) => f.start <= time && time < f.until);
@@ -63,6 +103,11 @@
   function giveUp(text) {
     player = null;
     stage.hidden = true;
+    if (over) {
+      over.checked = false;
+      over.closest("label").hidden = pop.hidden = true;
+      showTurn(null);
+    }
     document.body.classList.add("still");
     now.textContent = "";
     if (load) load.disabled = true;
@@ -93,7 +138,13 @@
       length: () => media.duration,
       jump: (seconds) => { media.currentTime = seconds; media.play().catch(() => {}); },
     };
-    media.addEventListener("loadedmetadata", () => stage.classList.toggle("sound", !media.videoWidth));
+    media.addEventListener("loadedmetadata", () => {
+      const picture = media.videoWidth > 0;
+      stage.classList.toggle("sound", !picture);
+      if (!over) return;
+      pop.classList.toggle("on-picture", picture);
+      byId("where").textContent = `Show each flag ${picture ? "over the video" : "under the player"} at its time`;
+    });
     media.addEventListener("error", () => giveUp(media.error && media.error.code === MediaError.MEDIA_ERR_NETWORK
       ? "The recording stopped loading. Is fallacy-detector still running?"
       : "This browser can’t play this file, or the file is no longer there. The flags and their times are still right: open the file in another player to hear them. Most browsers play MP4 (H.264), WebM, MP3 and WAV."));
@@ -148,6 +199,12 @@
     });
   }
 
+  if (over) {
+    over.addEventListener("change", choose);
+    close.addEventListener("click", dismiss);
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") dismiss(); });
+    choose(); // a reload can keep the box ticked
+  }
   placeMarks();
   setInterval(tick, 250);
 })();

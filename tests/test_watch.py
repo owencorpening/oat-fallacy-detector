@@ -7,12 +7,15 @@ import hashlib
 import http.client
 import json
 import re
+import shutil
+import subprocess
 import threading
 
 import pytest
 
 from fallacy_detector import cli, watch_server
 from fallacy_detector.core.transcript import Cue, Transcript
+from fallacy_detector.core import watch
 from fallacy_detector.core.watch import SCRIPT, build_watch_page, content_policy, video_id
 from fallacy_detector.watch_server import WatchServer, byte_range
 from tests.test_output import HEARD, LLM, WATCH, Audio, entry, run  # noqa: F401 (run is a fixture)
@@ -77,6 +80,47 @@ def test_the_policy_lets_only_this_script_run():
     assert f"script-src 'sha256-{digest}' https://www.youtube.com;" in content_policy(True)
     assert "youtube" not in content_policy(False) and "media-src 'self'" in content_policy(False)
     assert "innerHTML" not in SCRIPT
+
+
+def test_a_flag_can_come_up_over_a_local_video_but_only_under_youtubes_player():
+    local = build_watch_page({**DATA, "video_url": None}, media="/x/recording").replace(SCRIPT, "")
+    youtube = build_watch_page(DATA).replace(SCRIPT, "")
+    assert "Show each flag over the video at its time" in local and "Show each flag under the player at its time" in youtube
+    assert "YouTube doesn’t allow anything over its player" in youtube and "YouTube" not in local
+    for page in (local, youtube):
+        assert '<input id="over" type="checkbox">' in page, "off until it is asked for"
+        assert '<div id="pop" class="empty" hidden>' in page
+        assert '<p id="said" class="unseen" role="status"></p>' in page and 'aria-label="Dismiss this flag"' in page
+        assert '<li id="flag-1"' in page, "the list is still there"
+        assert "on-picture" not in page.split("</style>")[1], "only the script puts it over a picture, once it knows there is one"
+    assert SCRIPT.count("on-picture") == 1 and SCRIPT.index("if (media)") < SCRIPT.index("on-picture") < SCRIPT.index("if (load) {\n    // YouTube")
+
+
+def test_no_choice_without_a_player_or_a_time():
+    untimed = {k: v for k, v in FLAG.items() if k != "start"}
+    for page in (build_watch_page({**DATA, "video_url": None}), build_watch_page({**DATA, "flags": [untimed]}), build_watch_page({**DATA, "flags": []})):
+        assert 'id="over"' not in page and 'id="pop"' not in page
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+@pytest.mark.parametrize("starts, expected", [
+    ([], []),
+    ([10], [(10, 10, 18)]),
+    ([30, 10], [(10, 10, 18), (30, 30, 38)]),  # in order of time, whatever the list's order
+    ([10, 15], [(10, 10, 15), (15, 15, 23)]),  # the next one takes over
+    ([10, 10, 11], [(10, 10, 14), (10, 14, 18), (11, 18, 26)]),  # close together: each gets its four seconds
+    ([0], [(0, 0, 8)])])
+def test_when_each_flag_is_up(starts, expected):
+    code = watch.TURNS + "console.log(JSON.stringify(turns(JSON.parse(process.argv[1]).map((start) => ({ start }))).map((t) => [t.flag.start, t.from, t.to])))"
+    out = subprocess.run(["node", "-e", code, "--", json.dumps(starts)], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert [tuple(t) for t in json.loads(out)] == expected
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_the_flag_that_is_up_at_a_time():
+    code = watch.TURNS + "const t = turns([{ start: 10 }, { start: 12 }]); console.log(JSON.stringify([9.9, 10, 13.9, 14, 21.9, 22].map((s) => { const u = turnAt(t, s); return u && u.flag.start; })))"
+    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert json.loads(out) == [None, 10, 10, 12, 12, None]
 
 
 @pytest.mark.parametrize("url, expected", [(WATCH, "dQw4w9WgXcQ"), (None, None), ("https://example.org/", None)])
