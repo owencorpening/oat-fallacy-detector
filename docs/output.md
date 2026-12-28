@@ -88,7 +88,7 @@ A wrong name blames the wrong person, so when it isn't clear nobody is named:
 
 It can still be fooled, for example by a list that compares "Texas:" and "Ohio:" line
 by line. Names never change what the model is sent. Recordings name nobody:
-[speaker labels for audio](evaluations/speaker-labels.md) has been looked into, not built.
+[speaker labels for audio](evaluations/speaker-labels.md) has been measured, not built.
 
 ## A page to share
 

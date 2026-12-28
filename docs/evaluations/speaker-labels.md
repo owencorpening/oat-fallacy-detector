@@ -1,11 +1,11 @@
 # Telling speakers apart in a recording
 
-Checked 2026-12-24, from each project's own pages. Nothing was installed or run, so
-the speeds and error rates are the projects' own.
+Checked 2026-12-24, from each project's own pages; sherpa-onnx measured 2026-12-27.
 
-**The short version: later.** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
-fits this tool: free, local, no sign-up, and quick enough on a processor. But no tool
-here has been tested on debates, and a mistake puts a flag on the wrong person.
+**The short version: not yet.** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+is free, local and needs no sign-up. Told how many people there are, it gave 85 to 100% of
+Whisper's one-person phrases to the right person. But 22 to 40% of Whisper's phrases have two
+people in them, and no single name is right for those. [The numbers](#measured).
 
 Transcripts that already name their speakers are handled: see
 [Who said it](../output.md#who-said-it).
@@ -36,14 +36,58 @@ Transcripts that already name their speakers are handled: see
 
 A caption file that says who spoke is certain. This isn't, and the summary per speaker would look just as certain as it does now.
 
-## Verdict: later
+## Measured
 
-Not now, and not as a dependency. Worth building when there is a test: two or three
-debate recordings with a transcript that names the speakers, and a count of how many
-flags land on the right person. Then:
+With sherpa-onnx 2.0.4 and its default settings. Each phrase goes to the voice that talks most
+in it. The voices are then matched to the names as well as they can be, which a person would have
+to do by listening. No fallacy model was run: a flag quotes a phrase, so phrases stand in for flags.
+Only phrases of five words or more count here.
 
-1. Try sherpa-onnx first, as an optional extra (`pip install fallacy-detector[speakers]`), with `--speakers 2` to give the number.
-2. Pick a voice model whose licence is clear. [NVIDIA's TitaNet large](https://huggingface.co/nvidia/speakerverification_en_titanet_large) is CC-BY-4.0, which needs a credit.
-3. Label the result as a guess ("speaker 1, by voice"), never with a name.
+| Recording | People | Whisper's phrases with one person: right | Whisper's phrases with two people | Transcript's own phrases: right |
+|---|---|---|---|---|
+| AMI meeting ES2004a, 17.5 min | 4 | 149 of 149 | 43 of 192 (22%) | 144 of 158 (91%) |
+| AMI meeting IS1009a, 14 min | 4 | 59 of 61 (97%) | 40 of 101 (40%) | 117 of 136 (86%) |
+| Mixed: a man and a woman, 5 min | 2 | 53 of 53 | 32 of 85 (38%) | 53 of 61 (87%) |
+| Mixed: two men, 5 min | 2 | 40 of 47 (85%) | 20 of 67 (30%) | 34 of 48 (71%) |
+
+This is with the number of speakers given and the WeSpeaker ResNet34-LM voice model. TitaNet
+large was no better overall: 100%, 97%, 100% and 91% in the first column.
+
+- **Two people in one phrase** is the main problem. "Two people" means the second has at least a fifth of the talk. The tool would put one name on all of it.
+- **Talking over each other:** in the transcript's own phrases, 67 to 86% were right where someone else talked too. Part of that is the rule, not the model: with every voice told apart perfectly it still gets only 85 to 99% of all the phrases, depending on how ties fall.
+- **Number of speakers not given:** at the default threshold, 0.5, it heard 32 and 36 voices in the meetings and 6 and 11 in the clips, and 57 to 77% of Whisper's one-person phrases were right. At 0.9 it heard 5, 7, 2 and 2, and did as well as with the number given. That threshold was picked on these same recordings, so it may not hold for others.
+- **Time:** one minute of audio took 19 s on one thread and 9 s on four (WeSpeaker), or 29 s and 13 s (TitaNet), on a Ryzen 7 5700U. That is more than the 0.11 to 0.30 in the table above. The long runs took 0.6 to 1.1 of the recording's length in processor time with other work going on.
+- **Memory:** at most 300 to 560 MB (WeSpeaker) and 455 to 680 MB (TitaNet), without Whisper.
+
+**What this doesn't show:** none of these is a debate. The meetings are calm, and the clips are
+people reading aloud, mixed by a script. Whisper was the `base` model, not this tool's default
+`small`, and its phrases differ a little from run to run.
+
+### Run it again
+
+[accuracy/speakers.py](../../accuracy/speakers.py) takes any recording with a `.vtt` or `.srt` that
+names its speakers. It needs `sherpa-onnx` and, for `--whisper`, `faster-whisper`; keep them in
+an environment of their own. Audio and models stay out of the repo.
+
+```bash
+python -m accuracy.speaker_recordings ami words ES2004a ES2004a.vtt
+python -m accuracy.speaker_recordings mix LibriSpeech/dev-clean-2 777 3000 two-men      # 251 2035 for the man and woman
+python -m accuracy.speakers ES2004a.Mix-Headset.wav ES2004a.vtt --segmentation model.onnx \
+  --voices wespeaker_en_voxceleb_resnet34_LM.onnx --whisper base --threshold 0.5 0.9
+```
+
+- **[AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/)**, CC BY 4.0: the Mix-Headset audio, and the word files in the manual annotations 1.6.2.
+- **[Mini LibriSpeech](https://www.openslr.org/31/)** dev-clean-2, CC BY 4.0: readers 777, 3000, 251 and 2035.
+- **Models**, from sherpa-onnx's releases: pyannote segmentation 3.0 (MIT), and [WeSpeaker ResNet34-LM](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM) and [TitaNet large](https://huggingface.co/nvidia/speakerverification_en_titanet_large), both CC-BY-4.0, which needs a credit.
+
+## Verdict: not yet
+
+The voices are told apart well enough to go on, but not the phrases. Before building it:
+
+1. Cut Whisper's phrases where the voice changes, using its word times, and measure again. Where two people talk at once, name nobody.
+2. Try a real debate with a transcript that names its speakers.
+
+Then, as an optional extra (`pip install fallacy-detector[speakers]`) with `--speakers 2` to give
+the number, and with the result labelled as a guess ("speaker 1, by voice"), never with a name.
 
 pyannote, WhisperX and Sortformer: no, because of the token, the graphics card, or both.
