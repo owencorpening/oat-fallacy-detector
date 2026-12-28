@@ -88,7 +88,7 @@ By default the whole recording is transcribed first, then checked. (`--realtime`
 fallacy-detector --source text --file debate.srt --html report.html
 ```
 
-**To watch with the flags beside the video, add `--watch`** (with `--source youtube` or `--source file`). After the check, your browser opens a page with the player, a timeline and the list of flags. The current flag is highlighted, and clicking one jumps there. Ctrl+C stops it. The page is served to this computer only, and a local file is played from where it is. YouTube is contacted only when you press "Load the YouTube player". [Details](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md#watch-with-the-flags).
+**To watch with the flags beside the video, add `--watch`** (with `--source youtube` or `--source file`). After the check, your browser opens a page with the player, a timeline and the list of flags. The current flag is highlighted, and clicking one jumps there. Tick a box to also have each flag come up over the video at its time (under the player for YouTube, which allows nothing over it). Ctrl+C stops it. The page is served to this computer only, and a local file is played from where it is. YouTube is contacted only when you press "Load the YouTube player". [Details](https://github.com/owencorpening/oat-fallacy-detector/blob/master/docs/output.md#watch-with-the-flags).
 
 ```bash
 fallacy-detector --source youtube --url https://youtu.be/... --watch

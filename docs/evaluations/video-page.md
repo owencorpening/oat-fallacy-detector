@@ -19,7 +19,7 @@ A page opened as a file sends none. Tried in Chrome:
 
 | Rule | The page |
 |---|---|
-| No overlays, frames or other elements in front of any part of the player ([required functionality](https://developers.google.com/youtube/terms/required-minimum-functionality)) | Flags are beside or under it |
+| No overlays, frames or other elements in front of any part of the player ([required functionality](https://developers.google.com/youtube/terms/required-minimum-functionality)) | Flags are beside or under it, also when they come up by themselves. Only a local video gets them over the picture |
 | At least 200 x 200 pixels (same page) | At least 200 pixels high, also on a phone |
 | Link YouTube's terms, and have users agree to a privacy policy first ([developer policies](https://developers.google.com/youtube/terms/developer-policies), updated 2026-11-06) | Nothing loads from YouTube until you press a button that says this |
 | Look up whether each video is "Made for Kids", and turn off tracking if so (same page) | **Not looked up.** The page always uses YouTube's youtube-nocookie.com player |
@@ -31,6 +31,11 @@ A page opened as a file sends none. Tried in Chrome:
 - An AC-3 file, which Chrome can't play: a clear message, and the list stays.
 - One YouTube video, a video id that doesn't exist, and YouTube's script blocked. The missing video gives error 150, the code YouTube also uses when the owner doesn't allow embedding. A real video with embedding turned off wasn't tried.
 - Firefox and Safari weren't tried.
+
+Flags that come up by themselves, 2026-12-27, in Chromium and Firefox without a window:
+a made-up MP4 (also 360 pixels wide) and MP3, and a stand-in for YouTube's script, not
+the real player. Tried: on and off, dismissing by button and Escape, jumping back,
+two flags at once, and keyboard focus. No real screen reader was used. Safari wasn't tried.
 
 ## Keyboard, screen readers and contrast
 

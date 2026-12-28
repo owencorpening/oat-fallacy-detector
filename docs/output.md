@@ -140,6 +140,8 @@ runs until Ctrl+C; the exit status is still the check's.
 - **YouTube** is contacted only after you press "Load the YouTube player". If the video can't play on other pages, the times in the list open it on YouTube.
 - **Private to this computer:** the server listens on 127.0.0.1, under an address nobody can guess, and serves only the page and that one file.
 - **Failed parts** are named at the top of the page.
-- **By keyboard:** Tab goes to the player, the timeline and each flag. On the timeline the arrow keys go from flag to flag, and Enter plays from there. Nothing is read out by itself as flags pass during playback. [What was checked](evaluations/video-page.md#keyboard-screen-readers-and-contrast).
+- **Flags over the video:** tick "Show each flag over the video at its time". A flag comes up at the top of the picture for 8 seconds, or at least 4 if others follow closely, so in a burst the later ones come a little late. The ✕ button or Escape dismisses it. A screen reader reads it out, and the list stays as it is. In the player's own full screen the flags don't show.
+- **For YouTube and for sound files** the same box shows the flag right under the player. YouTube doesn't allow anything over its player.
+- **By keyboard:** Tab goes to the player, the timeline and each flag. On the timeline the arrow keys go from flag to flag, and Enter plays from there. Flags that pass during playback are read out only if you tick the box above. [What was checked](evaluations/video-page.md#keyboard-screen-readers-and-contrast).
 
 Why it needs a server, and YouTube's rules: [evaluations/video-page.md](evaluations/video-page.md).

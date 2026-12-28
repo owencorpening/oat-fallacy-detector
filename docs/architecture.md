@@ -61,7 +61,7 @@ Text skips this step and the STT adapter. `--source text` (a file or stdin) and 
 | `fallacies.py` | `FallacyDefinition` list + `FallacyResult` dataclass |
 | `speakers.py` | Finds who is speaking, in transcripts that name them |
 | `report.py` | Builds the `--html` page |
-| `watch.py`, `watch.js` | Build the `--watch` page; `fallacy_detector/watch_server.py` serves it |
+| `watch.py`, `watch.js`, `watch_turns.js` | Build the `--watch` page; `fallacy_detector/watch_server.py` serves it |
 
 ### Entry point (`fallacy_detector/cli.py`)
 

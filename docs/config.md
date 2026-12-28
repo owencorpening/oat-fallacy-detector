@@ -25,7 +25,7 @@ If your file has no `default:`, or leaves the whole section out, you get
 | `--format` | `text` | `text` `json`. [The JSON](output.md) |
 | `--html` | | Also write the result to this file as a web page |
 | `--force` | off | Let `--html` overwrite a file |
-| `--watch` | off | Afterwards, play the recording with the flags beside it |
+| `--watch` | off | Afterwards, play the recording with the flags beside it, or over a local video |
 
 ## `stt` — Speech-to-text
 

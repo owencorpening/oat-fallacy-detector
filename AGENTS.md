@@ -40,6 +40,7 @@ fallacy-detector/
       speakers.py        # who said what, from <v Name> tags or NAME: lines
       report.py          # one batch result as an HTML page (--html)
       watch.py, watch.js # the page that plays the recording with the flags beside it (--watch)
+      watch_turns.js     # when each flag comes up over the video; tested in Node
       transcript.py      # plain text, .srt and .vtt → one transcript
       classifier.py      # prompt builder + response parser
     transport/           # audio sources: mic, file, stream, YouTube, phone
