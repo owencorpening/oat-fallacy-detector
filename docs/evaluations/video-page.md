@@ -36,3 +36,17 @@ Flags that come up by themselves, 2026-12-27, in Chromium and Firefox without a 
 a made-up MP4 (also 360 pixels wide) and MP3, and a stand-in for YouTube's script, not
 the real player. Tried: on and off, dismissing by button and Escape, jumping back,
 two flags at once, and keyboard focus. No real screen reader was used. Safari wasn't tried.
+
+## Keyboard, screen readers and contrast
+
+Checked 2026-12-27 on this page and the `--html` report, in Chrome without a window, with
+a made-up MP4 and a stand-in for YouTube's script:
+
+- Tab reaches everything, and the focus shows. The controls inside the video are Chrome's own.
+- The marks on the timeline and the links in the report have names with the flag's number and fallacy, and its time where it has one.
+- The focus isn't lost when the YouTube player loads or fails.
+- Text contrast is at least 4.5:1, light, dark and printed. The flag that is playing also has a line beside it, a larger mark and "Now:" under the timeline.
+- Printing this page keeps the flags' names, and leaves out the player.
+
+`tests/test_watch.py` and `tests/test_report.py` check the names, their order and the colours, in the HTML.
+Not tried: a real screen reader, the real YouTube player by keyboard, Firefox and Safari.

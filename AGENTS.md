@@ -50,6 +50,7 @@ fallacy-detector/
   config.yaml            # local config; keep default_config.yaml in step with it
   worker/                # Cloudflare Worker for the site's web demo (JS; npm test). See docs/demo-worker.md
   accuracy/              # the accuracy test: calls a model, so by hand only, never in CI. See docs/accuracy.md
+                         # speakers.py there measures speaker labels from audio: docs/evaluations/speaker-labels.md
   pyproject.toml
 ```
 

@@ -30,7 +30,7 @@ classifiers = [
 dependencies = [
     "anthropic",
     "groq",
-    "faster-whisper",
+    "faster-whisper; python_version < '3.15'",  # its onnxruntime has no build for 3.15 (2026-12-27)
     "sounddevice",
     "numpy",
     "pyyaml",

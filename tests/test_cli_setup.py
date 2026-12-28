@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from fallacy_detector import cli
-from tests.conftest import FixedLLM, FixedSTT, make_wav
+from tests.conftest import FixedLLM, FixedSTT, make_wav, needs_faster_whisper
 
 
 @pytest.fixture(autouse=True)
@@ -46,6 +46,20 @@ def test_missing_keys_are_named(fails, monkeypatch, tmp_path):
 @pytest.mark.parametrize("option, provider, package", [
     ("--llm", "anthropic", "anthropic"), ("--stt", "groq", "groq"), ("--stt", "whisper-local", "faster_whisper")])
 def test_a_missing_package_is_named(fails, monkeypatch, option, provider, package):
+    monkeypatch.setattr(sys, "version_info", (3, 14, 0, "final", 0))
+    without_package(monkeypatch, option, package)
+    err = fails("--source", "file", "--file", "a.wav", option, provider)
+    assert f"needs the Python package {package}, which isn't installed" in err
+
+
+def test_local_whisper_on_python_3_15_says_what_to_do(fails, monkeypatch):
+    monkeypatch.setattr(sys, "version_info", (3, 15, 0, "final", 0))
+    without_package(monkeypatch, "--stt", "faster_whisper")
+    err = fails("--source", "file", "--file", "a.wav", "--stt", "whisper-local")
+    assert "doesn't work on Python 3.15 yet" in err and "--python 3.14" in err
+
+
+def without_package(monkeypatch, option, package):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     monkeypatch.setenv("GROQ_API_KEY", "x")
     if option == "--stt":
@@ -54,10 +68,9 @@ def test_a_missing_package_is_named(fails, monkeypatch, option, provider, packag
     for name in [n for n in sys.modules if n.startswith("fallacy_detector.adapters.") and not n.endswith("base")]:
         monkeypatch.delitem(sys.modules, name)
     make_wav("a.wav", 1)
-    err = fails("--source", "file", "--file", "a.wav", option, provider)
-    assert f"needs the Python package {package}, which isn't installed" in err
 
 
+@needs_faster_whisper
 @pytest.mark.parametrize("cfg, size", [
     (None, "small"), ({}, "small"), ({"model_size": "tiny"}, "tiny"), ({"model_size": "medium"}, "medium")])
 def test_local_whisper_is_small_unless_you_choose(monkeypatch, cfg, size):

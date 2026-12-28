@@ -12,12 +12,11 @@ import pytest
 
 from fallacy_detector.adapters.stt.base import STTAdapter
 from fallacy_detector.adapters.stt.groq_whisper import MAX_UPLOAD_BYTES, GroqWhisperAdapter
-from fallacy_detector.adapters.stt.whisper_local import WhisperLocalAdapter
 from fallacy_detector.core.pieces import Pieces, find_pause
 from fallacy_detector.core.pipeline import LIVE_PIECE_SECONDS, Pipeline
 from fallacy_detector.transport.base import AudioSource
 from fallacy_detector.transport.stream_url import StreamURLAudioSource
-from tests.conftest import FixedLLM, ScriptedLLM, make_wav
+from tests.conftest import FixedLLM, ScriptedLLM, make_wav, needs_faster_whisper
 
 RATE = 1000  # a low rate keeps long recordings small
 
@@ -260,7 +259,10 @@ def test_groq_segments_have_times_and_realtime_asks_for_text():
     assert create.call_args.kwargs["response_format"] == "text"
 
 
+@needs_faster_whisper
 def test_local_whisper_segments_are_read_one_by_one():
+    from fallacy_detector.adapters.stt.whisper_local import WhisperLocalAdapter
+
     adapter = WhisperLocalAdapter.__new__(WhisperLocalAdapter)
     read = []
 

@@ -16,6 +16,7 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 - On that page, a box shows each flag over a local video at its time, for a few seconds. For YouTube, which allows nothing over its player, and for sound files, it comes up right under the player.
 - Transcripts that name their speakers: each flag says who was speaking, with a summary of flags and words per speaker. JSON has a new `speakers` field in each flag and at the top. If it isn't clear who spoke, nobody is named.
 - `--html report.html` also saves the result as one web page to share or print, with the flagged passages marked in the transcript. It opens offline and loads nothing. `--force` overwrites an existing file.
+- The `--watch` page and the `--html` report work by keyboard and say more to a screen reader: the timeline can be reached with Tab and the arrow keys, each mark and link says which flag it is, and the focus always shows. A printed `--watch` page keeps the names of the flags, which used to be missing.
 - The phone page sends the end of the recording: before, anything after the last whole chunk was lost, so a short recording never arrived. Its audio stays in order, and broken or huge messages are refused.
 - Ctrl+C no longer loses the last seconds from the microphone, the phone or a stream (except with `--realtime`).
 - A missing package, microphone, file, stream or video, a port in use, or a config that can't be read gives one line that says so, not a traceback.
@@ -27,6 +28,6 @@ Versions are on [PyPI](https://pypi.org/project/fallacy-detector/#history). Note
 - The tests also run on Windows and macOS. [What is tested where](docs/getting-started.md#what-is-tested-on-each-system).
 - Windows: output sent to a file or another program is UTF-8, so accents and other alphabets survive. A letter the output can't show is replaced and no longer stops the program.
 - Windows: a second run with `--source phone` says that the port is in use. Before, both ran and the audio went to one of them. A stream that can't be reached says why, not "Error number -138".
-- The install steps say what to do if your Python is 3.15, which a package we need doesn't support yet. pipx from Homebrew uses it.
+- Installs on Python 3.15, which pipx from Homebrew uses. Everything works there except `--stt whisper-local`, which says so: a package it needs has no build for 3.15 yet.
 - Ctrl+C with the microphone or the phone could now and then end in a traceback instead of the check. Fixed.
 - Linux: a computer with PortAudio but no sound system gives one line about the microphone, not a traceback.

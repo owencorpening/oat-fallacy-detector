@@ -1,8 +1,18 @@
+import sys
 from collections.abc import Iterator
 
 import numpy as np
-from faster_whisper import WhisperModel
+from fallacy_detector.adapters.llm.base import SetupError
 from fallacy_detector.adapters.stt.base import STTAdapter
+
+try:
+    from faster_whisper import WhisperModel
+except ModuleNotFoundError as e:
+    # pyproject.toml leaves it out there, because onnxruntime, which it needs, has no build for 3.15 (2026-12-27).
+    if e.name == "faster_whisper" and sys.version_info >= (3, 15):
+        raise SetupError("--stt whisper-local doesn't work on Python 3.15 yet. Install fallacy-detector with Python 3.14 or "
+                         "older (uv tool install --python 3.14 fallacy-detector), or use another --stt") from None
+    raise
 
 DEFAULT_MODEL_SIZE = "small"
 

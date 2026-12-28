@@ -88,7 +88,7 @@ A wrong name blames the wrong person, so when it isn't clear nobody is named:
 
 It can still be fooled, for example by a list that compares "Texas:" and "Ohio:" line
 by line. Names never change what the model is sent. Recordings name nobody:
-[speaker labels for audio](evaluations/speaker-labels.md) has been looked into, not built.
+[speaker labels for audio](evaluations/speaker-labels.md) has been measured, not built.
 
 ## A page to share
 
@@ -142,5 +142,6 @@ runs until Ctrl+C; the exit status is still the check's.
 - **Failed parts** are named at the top of the page.
 - **Flags over the video:** tick "Show each flag over the video at its time". A flag comes up at the top of the picture for 8 seconds, or at least 4 if others follow closely, so in a burst the later ones come a little late. The ✕ button or Escape dismisses it. A screen reader reads it out, and the list stays as it is. In the player's own full screen the flags don't show.
 - **For YouTube and for sound files** the same box shows the flag right under the player. YouTube doesn't allow anything over its player.
+- **By keyboard:** Tab goes to the player, the timeline and each flag. On the timeline the arrow keys go from flag to flag, and Enter plays from there. Flags that pass during playback are read out only if you tick the box above. [What was checked](evaluations/video-page.md#keyboard-screen-readers-and-contrast).
 
 Why it needs a server, and YouTube's rules: [evaluations/video-page.md](evaluations/video-page.md).

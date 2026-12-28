@@ -44,7 +44,7 @@ def test_nothing_is_loaded_from_youtube_before_the_button():
 
 def test_local_page():
     page = build_watch_page({**DATA, "video_url": None, "source": "a & b.mp3"}, media="/x/recording")
-    assert '<video id="media" controls preload="metadata" data-src="/x/recording">' in page and "<h1 dir=\"auto\">a &amp; b.mp3</h1>" in page
+    assert '<video id="media" controls preload="metadata" aria-label="a &amp; b.mp3" data-src="/x/recording">' in page and "<h1 dir=\"auto\">a &amp; b.mp3</h1>" in page
     assert '<button class="jump" type="button">1. Straw Man at 12:34</button>' in page
     assert "youtube" not in page.replace(SCRIPT, "").lower()
 
@@ -71,6 +71,27 @@ def test_a_failed_part_is_on_the_page():
 def test_no_flags_and_nothing_to_play():
     page = build_watch_page({"complete": True, "source": "x", "transcript": [{"text": "a"}]})
     assert "No fallacies found." in page and "can’t be played here" in page and 'id="flags"' in page
+
+
+def test_the_timeline_names_each_mark_in_order_of_time_with_one_tab_stop():
+    flags = [{**FLAG, "start": 90.0, "fallacy": "Red Herring"}, {k: v for k, v in FLAG.items() if k != "start"}, {**FLAG, "start": 5.0}]
+    page = build_watch_page({**DATA, "flags": flags})
+    timeline = re.search(r'<div id="timeline".*?</div>', page, re.S)[0]
+    assert re.findall(r'tabindex="(-?\d)" aria-label="([^"]*)"', timeline) == [("0", "3. Straw Man at 0:05"), ("-1", "1. Red Herring at 1:30")]
+    assert 'role="toolbar" aria-label="Timeline' in timeline and '<span id="playhead" aria-hidden="true">' in timeline
+    assert "toolbar" not in build_watch_page({**DATA, "flags": []}).replace(SCRIPT, "").split("</style>")[1]
+
+
+def test_playing_past_a_flag_is_read_out_only_if_asked():
+    page = build_watch_page(DATA).split("</style>")[1]
+    assert "if (!over || !over.checked) return;" in SCRIPT and 'type="checkbox">' in page  # not ticked
+    assert re.findall(r'<(\w+) id="(\w+)"[^>]*(?:role="(?:status|alert)"|aria-live)', page) == [("p", "said"), ("div", "message")]
+    assert '<p id="now" class="soft">' in page
+
+
+def test_a_printed_page_keeps_the_names_of_the_flags():
+    style = build_watch_page(DATA).split("</style>")[0]
+    assert style.rindex(".jump { display: none; }") < style.rindex(".flags .jump, .flags li[aria-current] .jump { display: inline;")
 
 
 def test_the_policy_lets_only_this_script_run():
