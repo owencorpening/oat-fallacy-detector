@@ -19,7 +19,7 @@
     const two = (n) => String(n).padStart(2, "0");
     return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
   };
-  const say = (text) => { message.textContent = text; message.hidden = !text; };
+  const say = (text) => { message.textContent = text; };
 
   function placeMarks() {
     for (const { mark, start } of flags) mark.style.left = `${Math.min(100, (100 * start) / length)}%`;
@@ -43,7 +43,7 @@
       f.mark.classList.toggle("on", on);
     }
     // Where the list scrolls by itself, follow along, unless someone is reading in it.
-    if (playing.length && list.scrollHeight > list.clientHeight && !list.matches(":hover")) {
+    if (playing.length && list.scrollHeight > list.clientHeight && !list.matches(":hover") && !list.querySelector(":focus-visible")) {
       const box = list.getBoundingClientRect(), it = playing[0].item.getBoundingClientRect();
       if (it.top < box.top || it.bottom > box.bottom) list.scrollTop += it.top - box.top;
     }
@@ -62,12 +62,16 @@
   // The player can't be used. The list stays; on YouTube its links open the video at the right time.
   function giveUp(text) {
     player = null;
+    // What is hidden or disabled here would take the keyboard focus with it.
+    const focused = document.activeElement;
+    const lost = stage.contains(focused) || focused.matches("#message, #timeline button, button.jump");
     stage.hidden = true;
     document.body.classList.add("still");
     now.textContent = "";
     if (load) load.disabled = true;
-    for (const button of document.querySelectorAll("button.jump")) button.disabled = true;
+    for (const button of document.querySelectorAll("button.jump, #timeline button")) button.disabled = true;
     say(text);
+    if (lost) message.focus();
   }
 
   for (const flag of flags) {
@@ -81,7 +85,26 @@
       pick(flag);
     });
   }
+  // One mark can be reached with Tab. The arrow keys, Home and End go to the others, in order of time.
+  const marks = [...bar.querySelectorAll("button")];
+  function goTo(mark) {
+    for (const other of marks) other.tabIndex = other === mark ? 0 : -1;
+    mark.focus();
+  }
+  bar.addEventListener("keydown", (event) => {
+    const at = marks.indexOf(event.target);
+    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: marks.length - 1 }[event.key];
+    if (at < 0 || to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    goTo(marks[Math.min(marks.length - 1, Math.max(0, to))]);
+  });
   bar.addEventListener("click", (event) => {
+    const own = flags.find((f) => f.mark === event.target);
+    if (own) {
+      for (const other of marks) other.tabIndex = other === own.mark ? 0 : -1;
+      pick(own);
+      return;
+    }
     const box = bar.getBoundingClientRect(), at = ((event.clientX - box.left) / box.width) * length;
     const near = flags.reduce((a, b) => (a && Math.abs(a.start - at) <= Math.abs(b.start - at) ? a : b), null);
     if (near) pick(near);
@@ -113,8 +136,9 @@
     };
     const elsewhere = " The times in the list open it on YouTube.";
     load.addEventListener("click", () => {
-      load.disabled = true;
       say("Loading…");
+      message.focus(); // the button is about to go
+      load.disabled = true;
       const slow = setTimeout(() => say("YouTube hasn’t answered yet." + elsewhere), 15000);
       const fail = (text) => { clearTimeout(slow); giveUp(text + elsewhere); };
       window.onYouTubeIframeAPIReady = () => {
@@ -129,6 +153,7 @@
             onReady: () => {
               clearTimeout(slow);
               if (stage.hidden) return; // it failed first
+              if (document.activeElement === message) video.getIframe().focus();
               say("");
               player = {
                 time: () => video.getCurrentTime(),
@@ -148,6 +173,7 @@
     });
   }
 
+  if (!media && !load) for (const button of document.querySelectorAll("button.jump, #timeline button")) button.disabled = true; // nothing to play
   placeMarks();
   setInterval(tick, 250);
 })();

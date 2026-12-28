@@ -140,5 +140,6 @@ runs until Ctrl+C; the exit status is still the check's.
 - **YouTube** is contacted only after you press "Load the YouTube player". If the video can't play on other pages, the times in the list open it on YouTube.
 - **Private to this computer:** the server listens on 127.0.0.1, under an address nobody can guess, and serves only the page and that one file.
 - **Failed parts** are named at the top of the page.
+- **By keyboard:** Tab goes to the player, the timeline and each flag. On the timeline the arrow keys go from flag to flag, and Enter plays from there. Nothing is read out by itself as flags pass during playback. [What was checked](evaluations/video-page.md#keyboard-screen-readers-and-contrast).
 
 Why it needs a server, and YouTube's rules: [evaluations/video-page.md](evaluations/video-page.md).

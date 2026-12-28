@@ -21,6 +21,9 @@ SCRIPT = resources.files("fallacy_detector.core").joinpath("watch.js").read_text
 # A flag stays highlighted until the caption after it, but at least this long, so it can be seen.
 _LEAST_SECONDS = 5.0
 
+# One Tab stop for all the marks: the arrow keys go from flag to flag (watch.js).
+TOOLBAR = ' role="toolbar" aria-label="Timeline: arrow keys go from flag to flag, Enter plays from there"'
+
 _PAGE_CSS = """
 body { max-width: 80rem; padding-top: 1.25rem; }
 h1 { font-size: 1.4rem; margin-bottom: .5rem; }
@@ -37,13 +40,15 @@ button { font: inherit; color: inherit; }
 #load:disabled { opacity: .6; cursor: default; }
 #timeline { position: relative; height: 2rem; margin: .75rem 0 .25rem; cursor: pointer; }
 #timeline::before { content: ""; position: absolute; inset: .85rem 0; background: var(--line); border-radius: 2px; }
-#timeline span { position: absolute; top: .3rem; bottom: .3rem; width: 4px; margin-left: -2px; background: var(--edge); border-radius: 2px; }
-#timeline span.on { top: 0; bottom: 0; width: 8px; margin-left: -4px; }
+#timeline > * { position: absolute; top: .3rem; bottom: .3rem; width: 4px; margin-left: -2px; background: var(--edge); border-radius: 2px; }
+#timeline button { border: 0; padding: 0; cursor: pointer; }
+#timeline button.on { top: 0; bottom: 0; width: 8px; margin-left: -4px; }
 #timeline #playhead { top: .1rem; bottom: .1rem; width: 2px; margin-left: -1px; background: var(--ink); }
 .still #timeline { cursor: default; }
 .still #playhead { display: none; }
 #now { min-height: 1.6em; margin: 0; }
 #message { margin-top: .75rem; }
+#message:empty { padding: 0; border: 0; margin: 0; }
 .flags li { padding: .9rem .75rem; border-left: 4px solid transparent; }
 body:not(.still) .flags li[data-start]:not([aria-current]):hover { background: color-mix(in srgb, var(--mark) 25%, transparent); }
 .flags li[aria-current] { background: var(--mark); border-left-color: var(--edge); }
@@ -52,7 +57,6 @@ body:not(.still) .flags li[data-start]:not([aria-current]):hover { background: c
   text-decoration: underline; cursor: pointer; }
 .flags li[aria-current] .jump { color: inherit; }
 button.jump:disabled { color: inherit; text-decoration: none; cursor: default; }
-:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 @media (min-width: 60rem) {
   .side { display: grid; grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); gap: 2rem; align-items: start; }
   .side h2 { margin-top: 0; }
@@ -63,6 +67,15 @@ button.jump:disabled { color: inherit; text-decoration: none; cursor: default; }
   html { scroll-padding-top: calc(min(56.25vw, 45vh) + 7rem); }
   #stage { max-height: max(200px, 45vh); }
   #player { position: sticky; top: 0; z-index: 1; background: var(--page); padding-bottom: .5rem; }
+}
+@media (forced-colors: active) { #timeline::before { background: GrayText; } #timeline button { background: ButtonText; } #timeline #playhead { background: Highlight; } }
+@media print {
+  .side { display: block; }
+  #stage, #timeline, #now, #message { display: none; }
+  #player { position: static; }
+  #flags { max-height: none; min-height: 0; overflow: visible; }
+  .flags li, .flags li[aria-current] { padding-left: 0; border-left: 0; background: none; }
+  .flags .jump, .flags li[aria-current] .jump { display: inline; color: inherit; text-decoration: none; }
 }
 """
 
@@ -95,8 +108,9 @@ def build_watch_page(data: dict, media: str | None = None) -> str:
     timed = [(number, flag) for number, flag in enumerate(flags, 1) if flag.get("start") is not None]
     times = [s["start"] for s in segments if s.get("start") is not None]
     length = max([1.0, *times, *(flag["start"] for _, flag in timed)]) + _LEAST_SECONDS  # until the player knows better
-    marks = "".join(f'<span data-flag="flag-{number}" title="{_text(flag.get("fallacy"))}, {clock(flag["start"])}"></span>'
-                    for number, flag in timed)
+    marks = "".join(f'<button type="button" data-flag="flag-{number}" tabindex="{-1 if place else 0}" aria-label="{name}" title="{name}"></button>'
+                    for place, (number, flag) in enumerate(sorted(timed, key=lambda one: one[1]["start"]))
+                    for name in [f'{number}. {_text(flag.get("fallacy"))} at {clock(flag["start"])}'])
     found = "".join(_flag(number, flag, _until(flag, segments), bool(video)) for number, flag in enumerate(flags, 1))
     facts = " · ".join(f"{name} {_text(data[key])}" for name, key in (("Checked", "date"), ("Model:", "model")) if data.get(key))
     origin = (f'<p class="soft">Video from YouTube: <a href="{escape(data["video_url"])}" target="_blank" rel="noopener">'
@@ -117,16 +131,16 @@ def build_watch_page(data: dict, media: str | None = None) -> str:
 </header>
 <main class="side">
 <div id="player">
-{_stage(media, video)}
-<div id="message" class="note" role="status" hidden></div>
-<div id="timeline" data-length="{length}" aria-hidden="true">{marks}<span id="playhead"></span></div>
+{_stage(media, video, title)}
+<div id="message" class="note" role="status" tabindex="-1"></div>
+<div id="timeline" data-length="{length}"{TOOLBAR if timed else ""}>{marks}<span id="playhead" aria-hidden="true"></span></div>
 <p id="now" class="soft"></p>
 {origin}
 </div>
 <div>
 <h2>Flags</h2>
 <p class="soft">Each flag is a language model’s judgement and can be wrong. Listen to the passage before you rely on it.</p>
-{f'<ol id="flags" class="flags">{chr(10)}{found}</ol>' if found else '<div id="flags"></div>'}
+{f'<ol id="flags" class="flags" role="list">{chr(10)}{found}</ol>' if found else '<div id="flags"></div>'}
 {_speakers(data)}
 </div>
 </main>
@@ -137,9 +151,9 @@ def build_watch_page(data: dict, media: str | None = None) -> str:
 """
 
 
-def _stage(media: str | None, video: str | None) -> str:
+def _stage(media: str | None, video: str | None, title: str) -> str:
     if media:
-        return f'<div id="stage"><video id="media" controls preload="metadata" data-src="{escape(media)}"></video></div>'
+        return f'<div id="stage"><video id="media" controls preload="metadata" aria-label="{_text(title)}" data-src="{escape(media)}"></video></div>'
     if video:
         return f"""<div id="stage"><div id="youtube"></div><div id="ask">
 <button id="load" type="button" data-video="{escape(video)}">Load the YouTube player</button>

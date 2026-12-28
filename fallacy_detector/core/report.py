@@ -59,6 +59,7 @@ td { font-variant-numeric: tabular-nums; }
 mark { background: var(--mark); color: inherit; border-bottom: 2px solid var(--edge); padding: .05em 0; }
 .ref { font-size: .75rem; font-weight: 700; vertical-align: super; line-height: 1; padding: 0 .2em; }
 :target { outline: 2px solid var(--link); outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 footer { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1rem; font-size: .9rem; color: var(--soft); }
 @media print {
   :root { color-scheme: light; --page: #fff; --ink: #000; --soft: #444; --line: #bbb; --link: #0b4a8a; --mark: #ffe9a8;
@@ -101,7 +102,7 @@ def build_report(data: dict) -> str:
 <p class="soft">Each flag is a language model’s judgement and can be wrong: it may flag a fair argument or miss a real fallacy. Read the passage in context before you rely on it.</p>
 </header>
 <main>
-{f'<h2>Flags</h2>{chr(10)}<ol class="flags">{chr(10)}{found}</ol>' if found else ""}
+{f'<h2>Flags</h2>{chr(10)}<ol class="flags" role="list">{chr(10)}{found}</ol>' if found else ""}
 {f'<h2>Transcript</h2>{chr(10)}<div class="transcript">{chr(10)}{transcript}</div>' if transcript else ""}
 {_speakers(data)}
 </main>
@@ -158,6 +159,7 @@ def _speakers(data: dict) -> str:
 
 
 def _flag(number: int, flag: dict, placed: bool) -> str:
+    which = f"flag {number}, {_text(flag.get('fallacy'))}"  # a link on its own says which flag it belongs to
     speakers = flag.get("speakers") or []
     said = ""
     if speakers:
@@ -167,9 +169,9 @@ def _flag(number: int, flag: dict, placed: bool) -> str:
     if flag.get("start") is not None:
         time, link = clock(flag["start"]), str(flag.get("link") or "")
         if link.startswith("https://"):
-            time = f'<a href="{escape(link)}" rel="noreferrer">{time}</a>'
+            time = f'<a href="{escape(link)}" rel="noreferrer" aria-label="{time}: {which}, in the video">{time}</a>'
         about.append(f"at {time}")
-    jump = f'<span class="jump"> · <a href="#passage-{number}">in the transcript</a></span>' if placed else ""
+    jump = f'<span class="jump"> · <a href="#passage-{number}" aria-label="in the transcript: {which}">in the transcript</a></span>' if placed else ""
     reason = f"<p>{_text(flag['reason'])}</p>\n" if flag.get("reason") else ""
     return (f'<li id="flag-{number}">\n<h3>{number}. {_text(flag.get("fallacy"))}</h3>\n'
             f'<blockquote dir="auto">“{_text(flag.get("quote"))}”</blockquote>\n{said}{reason}'
@@ -191,7 +193,7 @@ def _transcript(segments: list[dict], flags: list[dict]) -> tuple[str, set[int]]
                 if first == a:
                     placed.add(number)
                     body += (f'<a class="ref" id="passage-{number}" href="#flag-{number}" '
-                             f'aria-label="Flag {number}">{number}</a>')
+                             f'aria-label="Flag {number}, {_text(flags[number - 1].get("fallacy"))}">{number}</a>')
             piece = escape(text[a:b])
             body += f"<mark>{piece}</mark>" if any(s[1] <= a and b <= s[2] for s in inside) else piece
         label = f'<span class="time">{clock(time)}</span>' if time is not None else ""
