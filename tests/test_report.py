@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 import pytest
 
 from fallacy_detector.adapters.llm.base import NoAnswer, Reply
-from fallacy_detector.core.report import build_report
+from fallacy_detector.core.report import _CSS, build_report
 from tests.test_output import HEARD, JSON, LLM, WATCH, WHY, Audio, entry, run  # noqa: F401 (run is a fixture)
 
 HTML = ("--html", "report.html")
@@ -261,3 +261,36 @@ def test_json_is_the_same_with_a_report(run):  # noqa: F811
     llm = LLM(entry("So you want to ban all cars", why=WHY))
     plain = run(llm, *JSON, audio=Audio(HEARD, video_url=WATCH))[1]
     assert run(llm, *JSON, *HTML, audio=Audio(HEARD, video_url=WATCH))[1] == plain
+
+
+# --- for everyone --------------------------------------------------------------
+
+def test_every_link_says_which_flag_it_is_for():
+    text = "You want to ban all cars. Everyone agrees."
+    page = page_of(text, flag("ban all cars", text, start=5.0, link=f"{WATCH}&t=5s"), flag("Everyone agrees", text, fallacy="Bandwagon"))
+    assert page.values("aria-label") == [
+        "0:05: flag 1, Straw Man, in the video", "in the transcript: flag 1, Straw Man", "in the transcript: flag 2, Bandwagon",
+        "Flag 1, Straw Man", "Flag 2, Bandwagon"]
+    assert page.values("role") == ["list"]  # Safari forgets it is a list without bullets
+
+
+def contrast(one, two):
+    def light(colour):
+        colour = "".join(c * 2 for c in colour) if len(colour) == 3 else colour
+        parts = [int(colour[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        return sum(w * (p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4) for w, p in zip((0.2126, 0.7152, 0.0722), parts))
+    low, high = sorted((light(one), light(two)))
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("theme", [0, 1, 2], ids=["light", "dark", "print"])
+def test_text_can_be_read(theme):
+    """Every text colour on every background it is used on, in this page and the --watch page."""
+    themes = [dict(re.findall(r"--([\w-]+): #(\w+)", block)) for block in re.findall(r":root \{(.*?)\}", _CSS, re.S)]
+    assert len(themes) == 3 and all(len(t) == 10 for t in themes)
+    colours = themes[theme]
+    pairs = [("ink", "page"), ("soft", "page"), ("link", "page"), ("ink", "mark"), ("ink", "warn-page"), ("ink", "bad-page"), ("bad", "bad-page"), ("page", "link")]
+    assert {pair: round(contrast(colours[pair[0]], colours[pair[1]]), 1) for pair in pairs if contrast(colours[pair[0]], colours[pair[1]]) < 4.5} == {}
+    # Not text: the line beside the flag that is playing, and the marks on the timeline.
+    assert contrast(colours["edge"], colours["page"]) >= 3
+    assert contrast(colours["edge"], colours["line"]) >= 3 or theme == 2  # the timeline isn't printed
