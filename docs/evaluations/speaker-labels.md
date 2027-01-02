@@ -1,11 +1,13 @@
 # Telling speakers apart in a recording
 
-Checked 2026-12-24, from each project's own pages; sherpa-onnx measured 2026-12-27.
+Checked 2026-12-24, from each project's own pages; sherpa-onnx measured 2026-12-27, and again with
+Whisper's phrases cut where the voice changes on 2027-01-01.
 
-**The short version: not yet.** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
-is free, local and needs no sign-up. Told how many people there are, it gave 85 to 100% of
-Whisper's one-person phrases to the right person. But 22 to 40% of Whisper's phrases have two
-people in them, and no single name is right for those. [The numbers](#measured).
+**The short version: no, stop here.** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+is free, local and needs no sign-up. But 24 to 34% of the phrases it would put a name on have two
+people in them. Cutting the phrases where the voice changes brings that down to 3 to 11%. The limit,
+set before measuring, was 10% in every recording, and both meetings are just over it.
+[The numbers](#cutting-phrases-where-the-voice-changes).
 
 Transcripts that already name their speakers are handled: see
 [Who said it](../output.md#who-said-it).
@@ -80,14 +82,63 @@ python -m accuracy.speakers ES2004a.Mix-Headset.wav ES2004a.vtt --segmentation m
 - **[Mini LibriSpeech](https://www.openslr.org/31/)** dev-clean-2, CC BY 4.0: readers 777, 3000, 251 and 2035.
 - **Models**, from sherpa-onnx's releases: pyannote segmentation 3.0 (MIT), and [WeSpeaker ResNet34-LM](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM) and [TitaNet large](https://huggingface.co/nvidia/speakerverification_en_titanet_large), both CC-BY-4.0, which needs a credit.
 
-## Verdict: not yet
+## Cutting phrases where the voice changes
 
-The voices are told apart well enough to go on, but not the phrases. Before building it:
+### The limit, set before measuring
 
-1. Cut Whisper's phrases where the voice changes, using its word times, and measure again. Where two people talk at once, name nobody.
-2. Try a real debate with a transcript that names its speakers.
+Written and committed on 2027-01-01, before the first run. It is met only if all three hold in
+each of the four recordings, with the number of speakers given. Phrases are those of five words
+or more, and "two people" means the same as above.
 
-Then, as an optional extra (`pip install fallacy-detector[speakers]`) with `--speakers 2` to give
-the number, and with the result labelled as a guess ("speaker 1, by voice"), never with a name.
+1. **At most 10% of the phrases that get a name have two people in them.** A name on a flag says
+   that this person made a bad argument, so a wrong one accuses somebody. The voice model alone
+   already gives up to 15% of one-person phrases to the wrong person. Mixed phrases should
+   add less than that, not two to four times as much as now.
+2. **One-person phrases are still right as often,** to within 3 points of the old way in the same run.
+3. **At least 75% of the words still get a name,** counted against the words in Whisper's uncut phrases. Without
+   this, a tool could meet the first two by cutting everything small or naming nobody.
+
+The way of cutting was also fixed first, and has nothing tuned on these recordings. Each word goes
+to the voice that talks most during it. Where two voices each talk for at least half of a word, it
+is nobody's. A word with no voice goes with the word before it. A phrase is cut wherever that
+changes.
+
+### Result: not met
+
+| Recording | Two people in a named phrase: old | new | One person, right: old | new | Words that still get a name | Limit met |
+|---|---|---|---|---|---|---|
+| AMI meeting ES2004a | 44 of 186 (23.7%) | **21 of 194 (10.8%)** | 142 of 142 | 173 of 173 | 89.1% | No |
+| AMI meeting IS1009a | 30 of 89 (33.7%) | **11 of 105 (10.5%)** | 57 of 59 (96.6%) | 88 of 94 (93.6%) | 81.5% | No |
+| Mixed: a man and a woman | 25 of 73 (34.2%) | 2 of 71 (2.8%) | 48 of 48 | 69 of 69 | 76.2% | Yes |
+| Mixed: two men | 22 of 81 (27.2%) | 3 of 72 (4.2%) | 51 of 59 (86.4%) | 60 of 69 (87.0%) | 75.3% | Yes |
+
+Old and new use the same recordings and the same voices (sherpa-onnx 2.0.4, WeSpeaker ResNet34-LM,
+number of speakers given, Whisper `base`). The new way needs Whisper's word times, which also
+change its phrases a little; uncut, those phrases had two people in 21 to 42%.
+
+- **Cutting works, but not well enough.** It takes away half to nine tenths of the mixed phrases. The real recordings, the meetings, are the ones that miss, by about one or two phrases each.
+- **All wrong names together,** mixed phrases and wrong voices: 11%, 16%, 3% and 17% of the named phrases, in the table's order. The old way: 24%, 36%, 34% and 37%.
+- **Two other results are at the edge:** one-person phrases in IS1009a fell by 2.99 points, where 3 were allowed, and the two men kept 75.3% of the words, where 75% were needed.
+- **Time:** the cutting itself takes 0.1 s or less. Telling the voices apart took 0.76 to 1.02 of the recording's length in processor time, on one thread of a Ryzen 7 5700U with much other work going on. Whisper with word times took no longer than without (243 and 273 s for the first clip, 326 and 404 s for the longest meeting), but with that other work the difference means little.
+- **Memory:** at most 297 to 480 MB for the voices, and 703 to 1182 MB with Whisper loaded too.
+- The transcript's own phrases gave the same numbers as on 2026-12-27 in all four recordings.
+
+To run it, add `--cut` and, to leave out the runs without a number of speakers, an empty `--threshold`:
+
+```bash
+python -m accuracy.speakers ES2004a.Mix-Headset.wav ES2004a.vtt --segmentation model.onnx \
+  --voices wespeaker_en_voxceleb_resnet34_LM.onnx --whisper base --cut --threshold
+```
+
+## Verdict: stop
+
+No option is added, and nothing is turned on. The miss is small, but the limit was set first so that
+a near miss wouldn't be argued into a pass. These recordings are also easier than what the tool is for: a
+debate has more talking over each other than a calm meeting, and there is no measurement of one.
+Changing the cutting until these four recordings pass would only show that it fits these four.
+
+Look at it again if a better free model for finding changes of speaker comes out, or if there is a
+freely licensed debate with a transcript that names its speakers and its times. Then measure with the
+same limit, on recordings not used here.
 
 pyannote, WhisperX and Sortformer: no, because of the token, the graphics card, or both.

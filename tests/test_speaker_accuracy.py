@@ -1,6 +1,6 @@
 """The scoring of accuracy.speakers, on made-up turns. No audio, and sherpa-onnx isn't needed."""
 from accuracy.speaker_recordings import ami_phrases, plan, to_vtt
-from accuracy.speakers import Phrase, Turn, best_names, give_truth, read_phrases, score
+from accuracy.speakers import Phrase, Turn, best_names, cut, give_truth, name_whole, naming, read_phrases, score
 
 SAID = "one two three four five six"
 
@@ -51,6 +51,40 @@ def test_whispers_phrases_get_a_name_only_if_one_person_talks_in_them():
     known, shared, empty = give_truth(phrases, named)
     assert [(p.text, p.name) for p in known] == [("a", "Ann"), ("c", "Bob")]
     assert ([p.text for p in shared], empty) == (["b"], 1)
+
+
+def words(text, start=0.0):
+    """One second for each word."""
+    return [Phrase(start + i, start + i + 1, w) for i, w in enumerate(text.split())]
+
+
+def test_a_phrase_is_cut_where_the_voice_changes():
+    turns = [Turn(0, 3.2, 7), Turn(3.2, 6, 3), Turn(8, 10, 3)]
+    assert cut([words("a b c d e f"), words("g h", 8)], turns) == [
+        (Phrase(0, 3, "a b c"), 7), (Phrase(3, 6, "d e f"), 3), (Phrase(8, 10, "g h"), 3)]
+
+
+def test_a_word_with_two_voices_is_nobodys_and_one_with_none_goes_with_its_neighbour():
+    turns = [Turn(1, 4, 0), Turn(2.9, 5, 1), Turn(7, 8, 1)]
+    # a: silence before the first voice. d: both. f and g: silence after voice 1.
+    assert cut([words("a b c d e f g h")], turns) == [
+        (Phrase(0, 3, "a b c"), 0), (Phrase(3, 4, "d"), None), (Phrase(4, 8, "e f g h"), 1)]
+    assert cut([words("a b")], []) == [(Phrase(0, 2, "a b"), None)]
+
+
+def test_cutting_finds_both_people_where_a_whole_phrase_has_one_name():
+    named = [Phrase(0, 6, SAID, "Ann"), Phrase(6, 12, SAID, "Bob")]
+    turns = [Turn(0, 6, 1), Turn(6, 12, 0)]
+    said = words(f"{SAID} {SAID}")
+    whole = naming(name_whole([Phrase(0, 12, f"{SAID} {SAID}")], turns), named)
+    assert (whole["named"], whole["shared"], whole["single"], whole["words"]) == (1, 1, 0, 12)
+    assert naming(cut([said], turns), named) == {"named": 2, "shared": 0, "empty": 0, "single": 2, "right": 2, "words": 12}
+
+
+def test_short_pieces_and_nobodys_are_not_counted_as_named():
+    named = [Phrase(0, 20, SAID, "Ann")]
+    pieces = [(Phrase(0, 6, SAID), 0), (Phrase(6, 8, "too short"), 0), (Phrase(8, 14, SAID), None), (Phrase(30, 36, SAID), 0)]
+    assert naming(pieces, named) == {"named": 2, "shared": 0, "empty": 1, "single": 1, "right": 1, "words": 12}
 
 
 def test_ami_words_become_phrases():
