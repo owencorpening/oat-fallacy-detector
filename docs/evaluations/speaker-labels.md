@@ -80,6 +80,27 @@ python -m accuracy.speakers ES2004a.Mix-Headset.wav ES2004a.vtt --segmentation m
 - **[Mini LibriSpeech](https://www.openslr.org/31/)** dev-clean-2, CC BY 4.0: readers 777, 3000, 251 and 2035.
 - **Models**, from sherpa-onnx's releases: pyannote segmentation 3.0 (MIT), and [WeSpeaker ResNet34-LM](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM) and [TitaNet large](https://huggingface.co/nvidia/speakerverification_en_titanet_large), both CC-BY-4.0, which needs a credit.
 
+## Cutting phrases where the voice changes
+
+### The limit, set before measuring
+
+Written and committed on 2027-01-01, before the first run. It is met only if all three hold in
+each of the four recordings, with the number of speakers given. Phrases are those of five words
+or more, and "two people" means the same as above.
+
+1. **At most 10% of the phrases that get a name have two people in them.** A name on a flag says
+   that this person made a bad argument, so a wrong one accuses somebody. The voice model alone
+   already gives up to 15% of one-person phrases to the wrong person. Mixed phrases should
+   add less than that, not two to four times as much as now.
+2. **One-person phrases are still right as often,** to within 3 points of the old way in the same run.
+3. **At least 75% of the words still get a name,** counted against the words in Whisper's uncut phrases. Without
+   this, a tool could meet the first two by cutting everything small or naming nobody.
+
+The way of cutting was also fixed first, and has nothing tuned on these recordings. Each word goes
+to the voice that talks most during it. Where two voices each talk for at least half of a word, it
+is nobody's. A word with no voice goes with the word before it. A phrase is cut wherever that
+changes.
+
 ## Verdict: not yet
 
 The voices are told apart well enough to go on, but not the phrases. Before building it:
