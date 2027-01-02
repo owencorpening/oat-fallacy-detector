@@ -14,6 +14,7 @@ import sys
 import time
 from collections import Counter
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 
 from fallacy_detector.core.speakers import read_label
@@ -22,6 +23,7 @@ RATE = 16000
 LONG = 5  # words. Nobody commits a fallacy in "Yeah, okay."
 TOGETHER = 0.3  # seconds of someone else's talk in a phrase that count as talking over each other
 SHARED = 0.2  # of the talk in a phrase: with this much by a second person, it isn't one person's
+BOTH = 0.5  # of a word: with two voices talking this long each, it is nobody's
 
 _CLOCK = r"(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})"
 _TIMING = re.compile(rf"\s*{_CLOCK}\s*-->\s*{_CLOCK}")
@@ -141,6 +143,55 @@ def score(phrases: list[Phrase], turns: list[Turn], named: list[Phrase]) -> dict
     return {"voices": len({t.voice for t in turns}), "people": len({p.name for p in named}), **result}
 
 
+def name_whole(phrases: list[Phrase], turns: list[Turn]) -> list[tuple[Phrase, int | None]]:
+    """Each phrase with the voice that talks most in it: what a tool does that doesn't cut."""
+    spans = [(t.start, t.end, t.voice) for t in turns]
+    most = [talk(spans, p.start, p.end).most_common(1) for p in phrases]
+    return [(p, m[0][0] if m else None) for p, m in zip(phrases, most)]
+
+
+def cut(phrases: list[list[Phrase]], turns: list[Turn]) -> list[tuple[Phrase, int | None]]:
+    """Each phrase, given as its words, cut where the voice changes: the pieces and the voice of each.
+
+    A word with two voices at once is nobody's (None). One with no voice goes with the word before it,
+    or at the start of a phrase the one after.
+    """
+    spans = [(t.start, t.end, t.voice) for t in turns]
+    pieces = []
+    for words in phrases:
+        voices: list[int | None | str] = []
+        for word in words:
+            most = talk(spans, word.start, word.end).most_common(2)
+            if not most:
+                voices.append(voices[-1] if voices else "silent")
+            elif len(most) > 1 and most[1][1] >= BOTH * (word.end - word.start):
+                voices.append(None)
+            else:
+                voices.append(most[0][0])
+        first = next((v for v in voices if v != "silent"), None)
+        voices = [first if v == "silent" else v for v in voices]
+        for voice, run in groupby(zip(words, voices), key=lambda pair: pair[1]):
+            said = [word for word, _ in run]
+            pieces.append((Phrase(said[0].start, said[-1].end, " ".join(w.text for w in said)), voice))
+    return pieces
+
+
+def naming(pieces: list[tuple[Phrase, int | None]], named: list[Phrase]) -> dict:
+    """What a listener would see of the long pieces: how many get a name, and how many of those names are right.
+
+    shared: two people talk in it, so no single name is right. words: in the pieces that get a name.
+    """
+    long = [(p, v) for p, v in pieces if p.long and v is not None]
+    heard, shared, empty = [], 0, 0
+    for phrase, voice in long:
+        known, two, none = give_truth([phrase], named)
+        shared, empty = shared + len(two), empty + none
+        heard += [(p.name, voice) for p in known]
+    match = best_names(heard)
+    return {"named": len(long), "shared": shared, "empty": empty, "single": len(heard), "right": sum(match.get(v) == name for name, v in heard),
+            "words": sum(len(p.text.split()) for p, _ in long)}
+
+
 def _over(phrase: Phrase, people: list[tuple[float, float, str]]) -> bool:
     return sum(s for name, s in talk(people, phrase.start, phrase.end).items() if name != phrase.name) >= TOGETHER
 
@@ -164,10 +215,25 @@ def find_turns(audio, segmentation: Path, voices: Path, number: int | None, thre
 
 def whisper_phrases(audio, size: str, threads: int) -> list[Phrase]:
     """The phrases this tool itself would get, from local Whisper with the same settings."""
+    return [Phrase(s.start, s.end, s.text.strip()) for s in _whisper(audio, size, threads)]
+
+
+def whisper_words(audio, size: str, threads: int) -> list[list[Phrase]]:
+    """The same with a time for each word, each phrase as its words. The phrases differ a little from those without."""
+    return [[Phrase(w.start, w.end, w.word.strip()) for w in s.words] for s in _whisper(audio, size, threads, word_timestamps=True) if s.words]
+
+
+def _whisper(audio, size: str, threads: int, **options):
     from faster_whisper import WhisperModel
 
-    found, _ = WhisperModel(size, device="cpu", compute_type="int8", cpu_threads=threads).transcribe(audio, vad_filter=True)
-    return [Phrase(s.start, s.end, s.text.strip()) for s in found]
+    return list(WhisperModel(size, device="cpu", compute_type="int8", cpu_threads=threads).transcribe(audio, vad_filter=True, **options)[0])
+
+
+def timed(work, *args):
+    """What it returns, and the seconds and processor seconds it took."""
+    wall, cpu = time.perf_counter(), time.process_time()
+    result = work(*args)
+    return result, round(time.perf_counter() - wall, 1), round(time.process_time() - cpu, 1)
 
 
 def share(group: dict) -> str:
@@ -183,11 +249,14 @@ def main() -> None:
     parser.add_argument("--segmentation", type=Path, required=True, help="the pyannote segmentation model.onnx")
     parser.add_argument("--voices", type=Path, required=True, help="a speaker recognition model, .onnx")
     parser.add_argument("--speakers", type=int, help="the number to give (default: the number of names in the transcript)")
-    parser.add_argument("--threshold", type=float, nargs="+", default=[0.5], help="for when the number isn't given: one or more to try (default 0.5, sherpa-onnx's own)")
+    parser.add_argument("--threshold", type=float, nargs="*", default=[0.5], help="for when the number isn't given: one or more to try (default 0.5, sherpa-onnx's own), or none to skip that")
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--whisper", metavar="SIZE", help="also score the phrases local Whisper makes, as this tool would")
+    parser.add_argument("--cut", action="store_true", help="with --whisper: also cut its phrases where the voice changes, and compare")
     parser.add_argument("--json", type=Path, help="add the numbers to this file, one line for each run")
     args = parser.parse_args()
+    if args.cut and not args.whisper:
+        parser.error("--cut needs --whisper")
 
     import numpy as np
 
@@ -211,7 +280,12 @@ def main() -> None:
         runs.append((given, threshold, turns, time.perf_counter() - wall, time.process_time() - cpu))
     memory = _peak_mb()  # before Whisper, which has its own
     if args.whisper:
-        sets[f"whisper {args.whisper}"] = give_truth(whisper_phrases(audio, args.whisper, args.threads), named)
+        whole, *whole_time = timed(whisper_phrases, audio, args.whisper, args.threads)
+        sets[f"whisper {args.whisper}"] = give_truth(whole, named)
+    if args.cut:
+        words, *words_time = timed(whisper_words, audio, args.whisper, args.threads)
+        print(f"Whisper {args.whisper}: {whole_time[0]:.0f} s, {whole_time[1]:.0f} s of processor time; with word times {words_time[0]:.0f} s, {words_time[1]:.0f} s."
+              + (f" At most {_peak_mb()} MB with everything loaded" if memory else ""))
 
     for given, threshold, turns, wall, cpu in runs:
         print(f"\nNumber of speakers {f'given: {given}' if given else f'not given, threshold {threshold}'}. {wall:.0f} s, {cpu:.0f} s of processor time, "
@@ -231,6 +305,22 @@ def main() -> None:
                        "wall_s": round(wall, 1), "cpu_s": round(cpu, 1), "threads": args.threads, "peak_mb": memory}
                 with open(args.json, "a", encoding="utf-8") as f:
                     f.write(json.dumps(row) + "\n")
+        if args.cut:
+            joined = [Phrase(w[0].start, w[-1].end, " ".join(x.text for x in w)) for w in words]
+            pieces, *cut_time = timed(cut, words, turns)
+            ways = {"old: whole phrases": name_whole(whole, turns), "whole, with word times": name_whole(joined, turns), "new: cut": pieces}
+            total = {way: sum(len(p.text.split()) for p in (whole if way.startswith("old") else joined) if p.long) for way in ways}
+            print(f"  phrases of {LONG} words or more that get a name ({cut_time[1]:.1f} s of processor time to cut)")
+            for way, chosen in ways.items():
+                n = naming(chosen, named)
+                print(f"    {way}: {n['named']}. Two people {n['shared']} ({n['shared'] / max(n['named'], 1):.0%}). One person {n['single']}, right {n['right']} "
+                      f"({n['right'] / max(n['single'], 1):.0%}). Words with a name {n['words'] / max(total[way], 1):.0%} of {total[way]}")
+                if args.json:
+                    row = {"recording": args.recording.name, "model": args.voices.stem, "given": given, "threshold": None if given else threshold, "way": way, **n,
+                           "all_words": total[way], "voices_cpu_s": round(cpu, 1), "whisper_cpu_s": whole_time[1], "whisper_words_cpu_s": words_time[1],
+                           "cut_cpu_s": cut_time[1], "voices_peak_mb": memory, "peak_mb": _peak_mb()}
+                    with open(args.json, "a", encoding="utf-8") as f:
+                        f.write(json.dumps(row) + "\n")
 
 
 def _peak_mb() -> int | None:
